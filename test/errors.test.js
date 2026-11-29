@@ -37,6 +37,16 @@ for (const [name, e, expected] of cases)
     });
 }
 
+test('a maxContentLength error is too_large, also as a cause', ()=>{
+    const e = Object.assign(new Error('maxContentLength size of 20 exceeded'),
+        {isAxiosError: true});
+    assert.equal(read_error(e).kind, 'too_large');
+    assert.equal(read_error(Object.assign(new Error('results failed'),
+        {cause: e})).kind, 'too_large');
+    assert.equal(read_error(Object.assign(new Error('socket hang up'),
+        {isAxiosError: true})).kind, 'network');
+});
+
 test('api_error builds the full line', ()=>{
     assert.equal(api_error(http(429, 'slow down')), 'Rate limited: Too many '
         +'requests right now. Wait a few seconds, then retry. Details: slow '

@@ -101,6 +101,14 @@ test('progress and results report status', async t=>{
         {snapshot_id: 's_1', status: 'ready', data: [{title: 'a'}]});
 });
 
+test('max_bytes stops a larger snapshot, a smaller one passes', async t=>{
+    const small = await setup(t, {max_bytes: 10});
+    await assert.rejects(small.sr.results('s_1'), e=>e.cause?.message
+        =='maxContentLength size of 10 exceeded');
+    const big = await setup(t, {max_bytes: 1000});
+    assert.equal((await big.sr.results('s_1')).status, 'ready');
+});
+
 test('strip_nulls: false keeps null fields', async t=>{
     const {sr} = await setup(t, {strip_nulls: false});
     assert.deepEqual((await sr.results('s_1')).data,

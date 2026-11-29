@@ -1,6 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import {UserError} from 'fastmcp';
-import {api_error, describe, read_record} from './errors.js';
+import {api_error, describe, read_error, read_record} from './errors.js';
 
 export const fetch_dataset_id = 'gd_m6gjtfmeh43we6cqc';
 export const fetch_formats = {markdown: 'markdown', text: 'html2text',
@@ -14,6 +14,10 @@ export const output_fields = format=>[...new Set([...base_fields,
 const short_len = 100;
 export const max_chars = 40000;
 export const batch_cancel_s = 35;
+// a response is held 4-6 times while it is parsed; a batch has up to 5 pages
+export const max_page_bytes = 20*1024*1024;
+export const max_snapshot_bytes = 30*1024*1024;
+const mb = bytes=>`${bytes/1024/1024} MB`;
 
 const field_text = (record, format)=>{
     const value = record[fetch_formats[format]];
@@ -57,6 +61,9 @@ export const FETCH_RULES = [
     {status: 400, title: 'URL rejected',
         what: 'Bright Data rejected the request for {url}',
         todo: 'Read the details. Check the URL and retry.'},
+    {kind: 'too_large', title: 'Page too large',
+        what: `{url} is over ${mb(max_page_bytes)} in {format}`,
+        todo: 'Use format markdown or text.', no_details: true},
 ];
 
 export const site_not_found = {details: /could not resolve host/i,
@@ -105,6 +112,14 @@ export const BATCH_RULES = [
     {status: 400, title: 'Batch rejected',
         what: 'Bright Data rejected the batch',
         todo: 'Read the details. Check the URLs and retry.'},
+    {reason: 'too_large', title: 'Pages too large',
+        what: `The pages are over ${mb(max_snapshot_bytes)} together in `
+            +'{format}',
+        todo: 'Use format markdown; if it still fails, fetch them one at a '
+            +'time with web_fetch.', no_details: true},
+    {reason: 'too_large_markdown', title: 'Pages too large',
+        what: `The pages are over ${mb(max_snapshot_bytes)} together`,
+        todo: 'Fetch them one at a time with web_fetch.', no_details: true},
 ];
 
 const batch_error = (reason, details)=>new UserError(describe({kind: 'other',
@@ -119,6 +134,10 @@ export const SNAPSHOT_RULES = [
     {reason: 'running', title: 'Snapshot not ready',
         what: 'Snapshot {snapshot_id} is still being written',
         todo: 'Retry in a few seconds.'},
+    {kind: 'too_large', title: 'Pages too large',
+        what: `Snapshot {snapshot_id} is over ${mb(max_snapshot_bytes)}`,
+        todo: 'Call web_fetch with {url} and no snapshot_id to fetch the '
+            +'page alone.', no_details: true},
 ];
 
 export const snapshot_id_of = headers=>/filename="?(sd_\w+)\.json/
@@ -271,8 +290,10 @@ const batch_records = async(runner, snapshot_id, headers, timing, start)=>{
         await runner.cancel(snapshot_id, headers).catch(()=>null);
     while (Date.now()-start<deadline_ms)
     {
+        // a retry would download the same oversized snapshot again
         const res = await runner.results(snapshot_id, headers)
-            .catch(()=>null);
+            .catch(e=>read_error(e).kind=='too_large' ? Promise.reject(e)
+                : null);
         if (res?.status=='ready' || res?.status=='canceled')
             return res.data;
         await sleep(poll_ms);
@@ -280,7 +301,7 @@ const batch_records = async(runner, snapshot_id, headers, timing, start)=>{
     return [];
 };
 
-export const batch_pages = async({runner, urls, format, headers,
+export const batch_pages = async({runner, urls, format = 'markdown', headers,
     timing = batch_timing})=>
 {
     const start = Date.now();
@@ -294,11 +315,12 @@ export const batch_pages = async({runner, urls, format, headers,
         throw new UserError(api_error(e, BATCH_RULES));
     }
     const records = await batch_records(runner, snapshot_id, headers, timing,
-        start);
+        start).catch(()=>{
+        throw new UserError(describe({kind: 'other', reason: format=='markdown'
+            ? 'too_large_markdown' : 'too_large'}, BATCH_RULES, {format}));
+    });
     if (!records)
-    {
         throw batch_error('batch_failed', 'snapshot status: failed');
-    }
     if (!records.length)
         throw batch_error('batch_timeout', 'no results before the deadline');
     return to_items(urls, records, format, snapshot_id);

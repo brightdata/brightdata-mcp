@@ -73,7 +73,8 @@ export function create_scraper_run(opt = {}){
         let res;
         try {
             res = await call('results', {headers, params: {format: 'json'},
-                url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`});
+                url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`,
+                ...opt.max_bytes && {maxContentLength: opt.max_bytes}});
         } catch(e){
             if (e.error_code==422 && /canceled/i.test(e.message))
                 return {snapshot_id, status: 'canceled', data: []};

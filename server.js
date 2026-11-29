@@ -17,7 +17,7 @@ import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
     from './sophie_assistant.js';
 import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
     batch_pages, batch_cancel_s, ascii_url, with_url, SNAPSHOT_RULES,
-    snapshot_id_of} from './fetch_api.js';
+    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './fetch_api.js';
 import {api_error, describe, read_error} from './errors.js';
 import {search_schema, search_request, parse_search_response, search_batch,
     search_batch_s, SEARCH_RULES} from './search_utils.js';
@@ -265,7 +265,7 @@ async function fetch_scrape(url, format, headers){
                 params: {dataset_id: fetch_dataset_id, format: 'json',
                     include_errors: true,
                     custom_output_fields: output_fields(format)},
-                data: [{url}], headers,
+                data: [{url}], headers, maxContentLength: max_page_bytes,
                 signal: AbortSignal.timeout(deadline-Date.now())});
         } catch(e){
             if (attempt || !(e.response?.status>=500)
@@ -280,7 +280,7 @@ async function fetch_scrape(url, format, headers){
 async function fetch_page(url, format, headers, paging = {}){
     let response;
     try { response = await fetch_scrape(ascii_url(url), format, headers); }
-    catch(e){ return {url, error: api_error(e, FETCH_RULES, {url})}; }
+    catch(e){ return {url, error: api_error(e, FETCH_RULES, {url, format})}; }
     if (response.status==202)
     {
         return {url, error: describe({kind: 'timeout',
@@ -294,7 +294,8 @@ async function fetch_page(url, format, headers, paging = {}){
 }
 
 // to_page reads only a few fields, so nulls never reach the client
-const fetch_runner = create_scraper_run({strip_nulls: false});
+const fetch_runner = create_scraper_run({strip_nulls: false,
+    max_bytes: max_snapshot_bytes});
 
 async function read_snapshot(url, format, headers, paging){
     const vars = {url, snapshot_id: paging.snapshot_id};

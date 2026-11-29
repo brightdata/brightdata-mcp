@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {to_page, to_items, max_chars, FETCH_RULES,
-    ascii_url, fair_shares, fetch_formats, output_fields} from '../fetch_api.js';
+    ascii_url, fair_shares, fetch_formats, output_fields, SNAPSHOT_RULES}
+    from '../fetch_api.js';
 import {api_error} from '../errors.js';
 
 const long_md = '# Title\n\n'+'Some text. '.repeat(20);
@@ -125,6 +126,19 @@ test('to_page gives the same page from only the output_fields', ()=>{
                 to_page(rec, format), format);
     }
 });
+
+test('a response over the size limit names the page or the snapshot',
+    ()=>{
+        const e = Object.assign(new Error('maxContentLength size of 1 '
+            +'exceeded'), {isAxiosError: true});
+        assert.equal(api_error(e, FETCH_RULES, {url: 'https://a.example/',
+            format: 'html'}), 'Page too large: https://a.example/ is over '
+            +'20 MB in html. Use format markdown or text.');
+        assert.equal(api_error(e, SNAPSHOT_RULES, {url: 'https://a.example/',
+            snapshot_id: 'sd_1'}), 'Pages too large: Snapshot sd_1 is over '
+            +'30 MB. Call web_fetch with https://a.example/ and no '
+            +'snapshot_id to fetch the page alone.');
+    });
 
 test('to_items matches an error record without url by input', ()=>{
     const failed = {input: {url: 'https://a.example/'}, error_code: 'proxy',
