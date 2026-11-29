@@ -51,13 +51,14 @@ export function create_scraper_run(opt = {}){
     const api_url = opt.api_url||API_URL;
     const poll_ms = opt.poll_ms||2000;
     const trigger = async({dataset_id, method, input, limit_per_input = 10,
-        headers})=>
+        custom_output_fields, headers})=>
     {
         const discover = method.startsWith(DISCOVER) && {type: 'discover_new',
             discover_by: method.slice(DISCOVER.length), limit_per_input};
         const res = await call('trigger', {method: 'POST',
             url: `${api_url}/datasets/v3/trigger`, headers,
-            params: {dataset_id, include_errors: true, ...discover},
+            params: {dataset_id, include_errors: true, ...discover,
+                ...custom_output_fields && {custom_output_fields}},
             data: [].concat(input)});
         if (!res.data?.snapshot_id)
             throw api_error('trigger', new Error('no snapshot_id returned'));

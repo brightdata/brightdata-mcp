@@ -70,6 +70,14 @@ test('collect_by_url triggers without discover params', async t=>{
         body: [{url: 'https://a.com'}]});
 });
 
+test('custom_output_fields is sent when set', async t=>{
+    const {sr, state} = await setup(t);
+    await sr.trigger({dataset_id: 'gd_1', method: 'collect_by_url',
+        input: {url: 'https://a.com'}, custom_output_fields: 'url|markdown',
+        headers});
+    assert.equal(state.trigger.params.custom_output_fields, 'url|markdown');
+});
+
 test('discover methods pass discover_by and limit_per_input', async t=>{
     const {sr, state} = await setup(t);
     await sr.trigger({dataset_id: 'gd_1', method: 'discover_by_sietmap',

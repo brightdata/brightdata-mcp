@@ -6,6 +6,11 @@ export const fetch_dataset_id = 'gd_m6gjtfmeh43we6cqc';
 export const fetch_formats = {markdown: 'markdown', text: 'html2text',
     html: 'page_html', ld_json: 'ld_json'};
 const fallback_formats = ['markdown', 'text'];
+// input is the only url of an error record, to_items matches by it
+const base_fields = ['url', 'final_url', 'page_title', 'input'];
+// the other formats can be large (page_html is often most of the record)
+export const output_fields = format=>[...new Set([...base_fields,
+    ...[format, ...fallback_formats].map(f=>fetch_formats[f])])].join('|');
 const short_len = 100;
 export const max_chars = 40000;
 export const batch_cancel_s = 35;
@@ -283,6 +288,7 @@ export const batch_pages = async({runner, urls, format, headers,
     try {
         snapshot_id = await runner.trigger({dataset_id: fetch_dataset_id,
             method: 'collect_by_url', headers,
+            custom_output_fields: output_fields(format),
             input: [...new Set(urls.map(ascii_url))].map(url=>({url}))});
     } catch(e){
         throw new UserError(api_error(e, BATCH_RULES));
