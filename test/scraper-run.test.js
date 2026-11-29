@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {create_scraper_run} from '../scraper_run.js';
+import {create_scraper_run, strip_nulls} from '../scraper_run.js';
 
 const send = (res, code, body)=>{
     res.writeHead(code, {'Content-Type': 'application/json'});
@@ -44,7 +44,7 @@ const route = (state, req, res, body)=>{
     return send(res, 404, {});
 };
 
-const setup = t=>new Promise(done=>{
+const setup = (t, opt = {})=>new Promise(done=>{
     const state = {paths: [], tags: [], fail: {}, polls: 0,
         ready_after: 0};
     const server = http.createServer((req, res)=>{
@@ -54,7 +54,8 @@ const setup = t=>new Promise(done=>{
     });
     t.after(()=>server.close());
     server.listen(0, '127.0.0.1', ()=>done({state, sr: create_scraper_run({
-        api_url: `http://127.0.0.1:${server.address().port}`, poll_ms: 5})}));
+        api_url: `http://127.0.0.1:${server.address().port}`, poll_ms: 5,
+        ...opt})}));
 });
 
 const headers = {Authorization: 'Bearer k'};
@@ -90,6 +91,26 @@ test('progress and results report status', async t=>{
         {snapshot_id: 's_1', status: 'running'});
     assert.deepEqual(await sr.results('s_1'),
         {snapshot_id: 's_1', status: 'ready', data: [{title: 'a'}]});
+});
+
+test('strip_nulls: false keeps null fields', async t=>{
+    const {sr} = await setup(t, {strip_nulls: false});
+    assert.deepEqual((await sr.results('s_1')).data,
+        [{title: 'a', price: null}]);
+});
+
+test('strip_nulls drops null fields at any depth, in place', ()=>{
+    const data = [{a: 1, b: null, c: {d: null, e: [1, null, {f: null}]}}];
+    assert.equal(strip_nulls(data), data);
+    assert.deepEqual(data, [{a: 1, c: {e: [1, null, {}]}}]);
+});
+
+test('strip_nulls matches the JSON round trip it replaces', ()=>{
+    const round_trip = d=>JSON.parse(JSON.stringify(d,
+        (_k, v)=>v==null ? undefined : v));
+    const data = [{t: 'x', n: null, l: [null, {m: null, k: 'y'}],
+        o: {p: {q: null}}}, 'z', 3, [null]];
+    assert.deepEqual(strip_nulls(structuredClone(data)), round_trip(data));
 });
 
 test('snapshot id is encoded into the path', async t=>{

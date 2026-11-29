@@ -292,7 +292,8 @@ async function fetch_page(url, format, headers, paging = {}){
         : {url, error: page_error('no_data', url, 'empty response')};
 }
 
-const fetch_runner = create_scraper_run();
+// to_page reads only a few fields, so nulls never reach the client
+const fetch_runner = create_scraper_run({strip_nulls: false});
 
 async function read_snapshot(url, format, headers, paging){
     const vars = {url, snapshot_id: paging.snapshot_id};

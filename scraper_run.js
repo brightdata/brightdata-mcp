@@ -30,8 +30,22 @@ const call = async(step, req)=>{
     }
 };
 
-const strip_nulls = data=>JSON.parse(JSON.stringify(data,
-    (_k, v)=>v==null ? undefined : v));
+// in place: a JSON round trip copies every string of large snapshots
+export const strip_nulls = data=>{
+    if (Array.isArray(data))
+        data.forEach(strip_nulls);
+    else if (data && typeof data=='object')
+    {
+        for (const [k, v] of Object.entries(data))
+        {
+            if (v==null)
+                delete data[k];
+            else
+                strip_nulls(v);
+        }
+    }
+    return data;
+};
 
 export function create_scraper_run(opt = {}){
     const api_url = opt.api_url||API_URL;
@@ -72,7 +86,8 @@ export function create_scraper_run(opt = {}){
                 new Error('data collection failed')),
                 {reason: 'collection_failed'});
         }
-        return {snapshot_id, status: 'ready', data: strip_nulls(res.data)};
+        return {snapshot_id, status: 'ready', data: opt.strip_nulls===false
+            ? res.data : strip_nulls(res.data)};
     };
     const cancel = async(snapshot_id, headers)=>{
         await call('cancel', {method: 'POST', headers,
