@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `web_fetch` and `scrape_batch` download only the requested format and
+  its fallbacks, not every format of the page. Responses are smaller
+  (about 76% for a large markdown page). A `snapshot_id` now reads the
+  rest of a page only in the format of the first call.
+- `web_fetch` refuses a page over 20 MB; `scrape_batch` refuses pages over
+  30 MB together. The error tells the client to use markdown or text, or
+  to fetch the pages one at a time.
+- Scraper results remove `null` fields without copying the records.
+
 ## [4.10.0] - 2026-11-26
 
 ### Changed

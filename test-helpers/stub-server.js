@@ -117,8 +117,8 @@ export function start_stub_server(){
                 {
                     let parsed = {};
                     try { parsed = JSON.parse(body); } catch(e){ /* ignore */ }
-                    observed_requests.push({headers: req.headers,
-                        body: parsed});
+                    observed_requests.push({url: req.url,
+                        headers: req.headers, body: parsed});
                     const target_url = (is_fetch ? parsed[0]?.url
                         : parsed.url) || '';
                     const send_page = text=>{

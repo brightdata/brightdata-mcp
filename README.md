@@ -411,7 +411,8 @@ Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub da
 - **Structured data from a known platform (Amazon, LinkedIn, TikTok, npm, PyPI, etc.):** `search_scrapers` → `get_scraper_details` → `run_scraper`. Returns JSON records. If the run takes longer than 45 seconds, `run_scraper` returns a `snapshot_id`: check it with `get_scraper_progress`, then read the records with `get_scraper_results`
 - **Find companies or people by description or criteria** (industry, location, size, title): `business_search`. One call, ranked records, no URL needed
 - **Raw HTML:** `web_fetch` with `format: 'html'`
-- **Page cut at 40,000 characters:** call `web_fetch` again with `snapshot_id` and `start` from the result's `next` field. The rest is read from the saved page at no extra cost
+- **Page cut at 40,000 characters:** call `web_fetch` again with `snapshot_id` and `start` from the result's `next` field, in the same format. The rest is read from the saved page at no extra cost. The saved page keeps only the format you asked for: for another format, call `web_fetch` without `snapshot_id`
+- **Very large pages:** `web_fetch` refuses a page over 20 MB, and `scrape_batch` refuses pages over 30 MB together. The error tells you what to do: use markdown or text, or fetch the pages one at a time
 - **Page needs JavaScript or interaction (click, type, scroll):** `scraping_browser_*` tools. The scrape tools don't render JavaScript
 - **How ChatGPT answers a prompt:** `chatgpt_ai_insights`
 - **Question about Bright Data itself (products, zones, errors, setup):** `ask_brightdata_assistant`
@@ -430,8 +431,8 @@ Notes on scraper runs:
 |------|-------------|-------|
 | `search_engine` | Search Bing (default) or Google. Returns JSON (link, title, description), 10 results per page. Params: `country`, `page` (from 0), `time_range` (`hour`, `day`, `week`, `month`, `year`, `any`; Bing supports only `day`, `week`, `year`). Times out after 55 s | default / every group |
 | `search_engine_batch` | Up to 5 search queries in one call. Searches not done within 55 s return a timeout error | default / `advanced_scraping` |
-| `web_fetch` | Any URL. Returns the content as markdown (default), text, html or ld_json. No JavaScript rendering. Pages over 40,000 characters are cut; to read the rest at no extra cost, call again with `snapshot_id` and `start` from the result's `next` field | default / every group |
-| `scrape_batch` | Up to 5 URLs in one call. Returns the content as markdown (default), text, html or ld_json. 40,000 characters in total, shared between pages; each cut page has a `next` for `web_fetch` | default / `advanced_scraping` |
+| `web_fetch` | Any URL. Returns the content as markdown (default), text, html or ld_json. No JavaScript rendering. Pages over 40,000 characters are cut; to read the rest at no extra cost, call again with `snapshot_id` and `start` from the result's `next` field. Pages over 20 MB are refused | default / every group |
+| `scrape_batch` | Up to 5 URLs in one call. Returns the content as markdown (default), text, html or ld_json. 40,000 characters in total, shared between pages; each cut page has a `next` for `web_fetch`. Pages over 30 MB together are refused | default / `advanced_scraping` |
 | `session_stats` | Tool usage counts for the current session | default / `advanced_scraping` |
 
 </details>

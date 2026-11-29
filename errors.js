@@ -82,10 +82,15 @@ const clean = text=>redact_url_creds(text).slice(0, details_len);
 const is_timeout = e=>['ERR_CANCELED', 'ECONNABORTED'].includes(e?.code)
     || e?.name=='TimeoutError';
 
+// axios maxContentLength: it stops reading, so the response is not held
+const is_too_large = e=>/^maxContentLength size of \d+ exceeded/
+    .test(e?.message??'');
+
 export const read_error = e=>{
     const ax = e?.response ? e : e?.cause?.response ? e.cause : null;
     const status = ax?.response.status;
     const kind = is_timeout(e) || is_timeout(e?.cause) ? 'timeout'
+        : is_too_large(e) || is_too_large(e?.cause) ? 'too_large'
         : status ? 'http'
         : e?.isAxiosError || e?.cause?.isAxiosError ? 'network' : 'other';
     const details = body_text(ax?.response.data)

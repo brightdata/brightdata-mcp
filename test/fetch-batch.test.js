@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {batch_pages} from '../fetch_api.js';
+import {batch_pages, output_fields} from '../fetch_api.js';
 
 const timing = {cancel_ms: 40, deadline_ms: 120, poll_ms: 5};
 const urls = ['https://a.example/', 'https://b.example/'];
@@ -12,6 +12,7 @@ const fake = (opt = {})=>{
     const runner = {
         trigger: async req=>{
             calls.push(['trigger', req.input]);
+            runner.trigger_req = req;
             if (opt.trigger_error)
                 throw opt.trigger_error;
             return 'sd_1';
@@ -25,6 +26,8 @@ const fake = (opt = {})=>{
         cancel: async()=>{ calls.push(['cancel']); },
         results: async()=>{
             calls.push(['results']);
+            if (opt.results_error)
+                throw opt.results_error;
             return opt.results||{status: 'ready', data: urls.map(page)};
         },
     };
@@ -44,6 +47,29 @@ test('a ready batch returns every page in input order, one trigger', async()=>{
         [['trigger', [{url: urls[1]}, {url: urls[0]}]]]);
     assert.equal(calls.some(c=>c[0]=='cancel'), false);
 });
+
+test('a batch asks only for the output_fields of its format', async()=>{
+    const {runner} = fake();
+    await batch_pages({runner, urls, format: 'text', timing});
+    assert.equal(runner.trigger_req.custom_output_fields,
+        output_fields('text'));
+});
+
+test('a batch over the size limit fails at once, advice by format',
+    async()=>{
+        const results_error = Object.assign(new Error('results failed'), {
+            cause: new Error('maxContentLength size of 31457280 exceeded')});
+        const {runner, calls} = fake({results_error});
+        await assert.rejects(batch_pages({runner, urls, format: 'html',
+            timing}), {message: 'Pages too large: The pages are over 30 MB '
+            +'together in html. Use format markdown; if it still fails, '
+            +'fetch them one at a time with web_fetch.'});
+        assert.equal(calls.filter(c=>c[0]=='results').length, 1,
+            'no retry of the same download');
+        await assert.rejects(batch_pages({runner, urls, format: 'markdown',
+            timing}), {message: 'Pages too large: The pages are over 30 MB '
+            +'together. Fetch them one at a time with web_fetch.'});
+    });
 
 test('a slow batch is cancelled and keeps the finished pages', async()=>{
     const aborted = {url: urls[1], input: {url: urls[1]},

@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {to_page, to_items, max_chars, FETCH_RULES,
-    ascii_url, fair_shares} from '../fetch_api.js';
+    ascii_url, fair_shares, fetch_formats, output_fields, SNAPSHOT_RULES}
+    from '../fetch_api.js';
 import {api_error} from '../errors.js';
 
 const long_md = '# Title\n\n'+'Some text. '.repeat(20);
@@ -101,6 +102,50 @@ test('to_items keeps input order and matches records by input.url', ()=>{
         'https://a.example/', 'https://b.example/', 'https://x.example/']);
     assert.equal(items[1].content, long_md);
     assert.match(items[3].error, /^No data: /);
+});
+
+// what the API returns for custom_output_fields: it keeps error fields
+const only = (rec, format)=>Object.fromEntries(Object.entries(rec)
+    .filter(([k])=>[...output_fields(format).split('|'), 'error',
+        'error_code'].includes(k)));
+
+test('output_fields asks for the format, its fallbacks and the ids', ()=>{
+    assert.equal(output_fields('markdown'),
+        'url|final_url|page_title|input|markdown|html2text');
+    assert.equal(output_fields('html'),
+        'url|final_url|page_title|input|page_html|markdown|html2text');
+});
+
+test('to_page gives the same page from only the output_fields', ()=>{
+    const cases = [record(), record({ld_json: ''}), record({markdown: 'x'}),
+        record({page_html: '', markdown: ''}), record({ld_json: {a: 1}})];
+    for (const format of Object.keys(fetch_formats))
+    {
+        for (const rec of cases)
+            assert.deepEqual(to_page(only(rec, format), format),
+                to_page(rec, format), format);
+    }
+});
+
+test('a response over the size limit names the page or the snapshot',
+    ()=>{
+        const e = Object.assign(new Error('maxContentLength size of 1 '
+            +'exceeded'), {isAxiosError: true});
+        assert.equal(api_error(e, FETCH_RULES, {url: 'https://a.example/',
+            format: 'html'}), 'Page too large: https://a.example/ is over '
+            +'20 MB in html. Use format markdown or text.');
+        assert.equal(api_error(e, SNAPSHOT_RULES, {url: 'https://a.example/',
+            snapshot_id: 'sd_1'}), 'Pages too large: Snapshot sd_1 is over '
+            +'30 MB. Call web_fetch with https://a.example/ and no '
+            +'snapshot_id to fetch the page alone.');
+    });
+
+test('to_items matches an error record without url by input', ()=>{
+    const failed = {input: {url: 'https://a.example/'}, error_code: 'proxy',
+        error: 'Crawler error: Navigation failed'};
+    const [item] = to_items(['https://a.example/'],
+        [only(failed, 'markdown')]);
+    assert.doesNotMatch(item.error, /^No data: /);
 });
 
 test('to_items maps cancelled pages to timeouts', ()=>{

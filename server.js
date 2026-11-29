@@ -15,9 +15,9 @@ import {scraper_tools, COLLECTION_RULES} from './scraper_tools.js';
 import {business_search_tool} from './business_search.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
     from './sophie_assistant.js';
-import {fetch_dataset_id, fetch_formats, to_page, FETCH_RULES, page_error,
+import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
     batch_pages, batch_cancel_s, ascii_url, with_url, SNAPSHOT_RULES,
-    snapshot_id_of} from './fetch_api.js';
+    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './fetch_api.js';
 import {api_error, describe, read_error} from './errors.js';
 import {search_schema, search_request, parse_search_response, search_batch,
     search_batch_s, SEARCH_RULES} from './search_utils.js';
@@ -256,15 +256,16 @@ addTool({
 const fetch_deadline_ms = 45000;
 const scrape_url = 'https://api.brightdata.com/datasets/v3/scrape';
 
-async function fetch_scrape(url, headers){
+async function fetch_scrape(url, format, headers){
     const deadline = Date.now()+fetch_deadline_ms;
     for (let attempt = 0; ; attempt++)
     {
         try {
             return await axios({url: scrape_url, method: 'POST',
                 params: {dataset_id: fetch_dataset_id, format: 'json',
-                    include_errors: true},
-                data: [{url}], headers,
+                    include_errors: true,
+                    custom_output_fields: output_fields(format)},
+                data: [{url}], headers, maxContentLength: max_page_bytes,
                 signal: AbortSignal.timeout(deadline-Date.now())});
         } catch(e){
             if (attempt || !(e.response?.status>=500)
@@ -278,8 +279,8 @@ async function fetch_scrape(url, headers){
 
 async function fetch_page(url, format, headers, paging = {}){
     let response;
-    try { response = await fetch_scrape(ascii_url(url), headers); }
-    catch(e){ return {url, error: api_error(e, FETCH_RULES, {url})}; }
+    try { response = await fetch_scrape(ascii_url(url), format, headers); }
+    catch(e){ return {url, error: api_error(e, FETCH_RULES, {url, format})}; }
     if (response.status==202)
     {
         return {url, error: describe({kind: 'timeout',
@@ -292,7 +293,9 @@ async function fetch_page(url, format, headers, paging = {}){
         : {url, error: page_error('no_data', url, 'empty response')};
 }
 
-const fetch_runner = create_scraper_run();
+// to_page reads only a few fields, so nulls never reach the client
+const fetch_runner = create_scraper_run({strip_nulls: false,
+    max_bytes: max_snapshot_bytes});
 
 async function read_snapshot(url, format, headers, paging){
     const vars = {url, snapshot_id: paging.snapshot_id};

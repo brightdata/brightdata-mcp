@@ -6,6 +6,7 @@ import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {unwrap} from '../test-helpers/untrusted.js';
+import {output_fields} from '../fetch_api.js';
 import {start_stub_server, close_stub_server, long_text}
     from '../test-helpers/stub-server.js';
 
@@ -40,6 +41,10 @@ test('web_fetch on the Fetch API, fully offline', async t=>{
         content: '# Example\n\nHello world.',
         note: 'Note: only 23 characters of text. If you expected more, the '
             +'page needs JavaScript.'});
+    const sent = stub.observed_requests.find(r=>
+        r.body?.[0]?.url=='https://good.example/');
+    assert.equal(new URL(sent.url, 'http://x').searchParams
+        .get('custom_output_fields'), output_fields('markdown'));
 
     const slow = await scrape('https://slow.example/');
     assert.equal(slow.is_error, true);

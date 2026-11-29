@@ -30,20 +30,35 @@ const call = async(step, req)=>{
     }
 };
 
-const strip_nulls = data=>JSON.parse(JSON.stringify(data,
-    (_k, v)=>v==null ? undefined : v));
+// in place: a JSON round trip copies every string of large snapshots
+export const strip_nulls = data=>{
+    if (Array.isArray(data))
+        data.forEach(strip_nulls);
+    else if (data && typeof data=='object')
+    {
+        for (const [k, v] of Object.entries(data))
+        {
+            if (v==null)
+                delete data[k];
+            else
+                strip_nulls(v);
+        }
+    }
+    return data;
+};
 
 export function create_scraper_run(opt = {}){
     const api_url = opt.api_url||API_URL;
     const poll_ms = opt.poll_ms||2000;
     const trigger = async({dataset_id, method, input, limit_per_input = 10,
-        headers})=>
+        custom_output_fields, headers})=>
     {
         const discover = method.startsWith(DISCOVER) && {type: 'discover_new',
             discover_by: method.slice(DISCOVER.length), limit_per_input};
         const res = await call('trigger', {method: 'POST',
             url: `${api_url}/datasets/v3/trigger`, headers,
-            params: {dataset_id, include_errors: true, ...discover},
+            params: {dataset_id, include_errors: true, ...discover,
+                ...custom_output_fields && {custom_output_fields}},
             data: [].concat(input)});
         if (!res.data?.snapshot_id)
             throw api_error('trigger', new Error('no snapshot_id returned'));
@@ -58,7 +73,8 @@ export function create_scraper_run(opt = {}){
         let res;
         try {
             res = await call('results', {headers, params: {format: 'json'},
-                url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`});
+                url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`,
+                ...opt.max_bytes && {maxContentLength: opt.max_bytes}});
         } catch(e){
             if (e.error_code==422 && /canceled/i.test(e.message))
                 return {snapshot_id, status: 'canceled', data: []};
@@ -72,7 +88,8 @@ export function create_scraper_run(opt = {}){
                 new Error('data collection failed')),
                 {reason: 'collection_failed'});
         }
-        return {snapshot_id, status: 'ready', data: strip_nulls(res.data)};
+        return {snapshot_id, status: 'ready', data: opt.strip_nulls===false
+            ? res.data : strip_nulls(res.data)};
     };
     const cancel = async(snapshot_id, headers)=>{
         await call('cancel', {method: 'POST', headers,
