@@ -15,6 +15,11 @@ export const BUSINESS_SEARCH_RULES = [
         todo: 'To find companies or people, use search_dataset (exact '
             +'filters on LinkedIn company and people datasets); for one '
             +'known profile, use run_scraper with its URL.'},
+    {status: 500, details: /search backend request failed/,
+        title: 'Search failed',
+        what: 'Business Search couldn\'t run this query',
+        todo: 'Rephrase the query, or use mode ludicrous with exact '
+            +'filters. Don\'t retry the same request.'},
     {status: 502, title: 'Query not understood',
         what: 'Business Search couldn\'t interpret the query',
         todo: 'Rephrase the query, or use mode ludicrous with exact '
@@ -26,9 +31,12 @@ export const BUSINESS_SEARCH_RULES = [
 
 const ARG_RULES = {
     query: {title: 'Invalid argument',
-        what: 'mode ludicrous takes a JSON query; instant and smart take '
+        what: 'mode ludicrous takes a JSON object; instant and smart take '
             +'plain text',
         todo: 'Change the query or the mode.'},
+    long: {title: 'Invalid argument',
+        what: 'instant and smart take a query of 200 characters or less',
+        todo: 'Shorten the query, or use mode ludicrous.'},
     window: {title: 'Invalid argument',
         what: 'Instant and Smart reach only the first 100 matches',
         todo: 'Use mode ludicrous to page further.'},
@@ -56,6 +64,9 @@ const query_desc = [
         +'{"range": {field: {">=": n, "<=": n}}}, '
         +'{"text": {field: "words"}} or '
         +'{"text": {field: {"value": "words", "mode": "all"}}}.',
+    'Text modes: top-bm25 (default, ranked partial match), all (every word '
+        +'must match), all-or-top-bm25 (all words first, then partial '
+        +'matches). No phrase match.',
     'Example: {"and": [{"text": {"industry": "software"}}, '
         +'{"in": {"headquarters_country_code": ["US", "GB"]}}]}',
     'Company fields. text: name industry about slogan specialties '
@@ -64,6 +75,10 @@ const query_desc = [
         +'offices_country_codes offices_cities. range: employees_in_linkedin '
         +'company_size_from company_size_to funding_raised '
         +'linkedin_followers. range/equals: founded_year.',
+    'funding_stage values: pre-seed seed angel series-a series-b series-c '
+        +'series-d series-e series-unknown grant debt convertible-note '
+        +'crowdfunding non-equity-assistance corporate-round private-equity '
+        +'undisclosed.',
     'People fields. text: name current_title about location '
         +'current_company_name current_company_industry past_job_titles '
         +'past_company_names certification_names education_schools '
@@ -117,13 +132,25 @@ const view_desc = [
         +'"current_company_name"]}.',
 ].join('\n');
 
+const default_limit = view=>view=='full' ? 5 : 10;
+
+// some clients send an object argument as a JSON string
+const as_query = (query, mode)=>{
+    if (mode!='ludicrous' || typeof query!='string')
+        return query;
+    try {
+        const parsed = JSON.parse(query);
+        return parsed?.constructor==Object ? parsed : query;
+    } catch(e){ return query; }
+};
+
 const view = z.union([z.enum(['summary', 'full']),
     z.object({fields: z.array(z.string()).min(1)}).strict()]);
 
 export const business_search_schema = z.object({
     category: z.enum(['company', 'people'])
         .describe('company or people. Required.'),
-    query: z.union([z.string().trim().min(1).max(200),
+    query: z.union([z.string().trim().min(1),
         z.record(z.string(), z.unknown())]).describe(query_desc),
     mode: z.enum(['instant', 'smart', 'ludicrous']).default('instant')
         .describe(mode_desc),
@@ -132,18 +159,22 @@ export const business_search_schema = z.object({
         .describe('Records to skip, default 0. For the next page, add '
             +'limit to offset. instant and smart: offset+limit 100 or less. '
             +'ludicrous: offset 1000 or less.'),
-    limit: z.number().int().min(1).max(10).default(10)
-        .describe('Records per call, 1-10, default 10. With view full: 5 '
-            +'or less.'),
+    limit: z.number().int().min(1).max(10).optional()
+        .describe('Records per call, 1-10. Default 10, or 5 with view full. '
+            +'With view full: 5 or less.'),
 }).strict().superRefine((args, ctx)=>{
+    const limit = args.limit ?? default_limit(args.view);
+    const query = as_query(args.query, args.mode);
     const issue = (path, rule)=>ctx.addIssue({code: z.ZodIssueCode.custom,
         path: [path], message: tool_error(rule, `mode ${args.mode}, `
-            +`offset ${args.offset}, limit ${args.limit}`)});
-    if ((typeof args.query=='string')==(args.mode=='ludicrous'))
+            +`offset ${args.offset}, limit ${limit}`)});
+    if ((typeof query=='string')==(args.mode=='ludicrous'))
         issue('query', ARG_RULES.query);
-    if (args.mode!='ludicrous' && args.offset+args.limit>100)
+    else if (typeof query=='string' && query.length>200)
+        issue('query', ARG_RULES.long);
+    if (args.mode!='ludicrous' && args.offset+limit>100)
         issue('offset', ARG_RULES.window);
-    if (args.view=='full' && args.limit>5)
+    if (args.view=='full' && limit>5)
         issue('limit', ARG_RULES.full);
 });
 
@@ -158,6 +189,8 @@ export const business_search_tool = ({tool_fn, headers, request})=>({
     },
     parameters: business_search_schema,
     execute: tool_fn('business_search', async({category, ...body}, ctx)=>{
+        body.limit ??= default_limit(body.view);
+        body.query = as_query(body.query, body.mode);
         const res = await request({
             url: `https://api.brightdata.com/search/${category}`,
             method: 'POST',

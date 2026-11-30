@@ -517,6 +517,8 @@ for (const tool of scraper_tools({catalog: create_scraper_catalog(),
 {
     addTool(tool);
 }
+external_content_tools.add('search_dataset');
+external_content_tools.add('business_search');
 external_content_tools.add('run_scraper');
 external_content_tools.add('get_scraper_results');
 

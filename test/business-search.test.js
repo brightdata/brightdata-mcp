@@ -39,10 +39,17 @@ const http_error = (status, data)=>Object.assign(
     new Error(`Request failed with status code ${status}`),
     {isAxiosError: true, response: {status, data, headers: {}}});
 
-test('defaults: mode instant, view summary, offset 0, limit 10', ()=>{
+test('defaults: mode instant, view summary, offset 0', ()=>{
     assert.deepEqual(parse({category: 'company', query: text_q}).data,
         {category: 'company', query: text_q, mode: 'instant',
-            view: 'summary', offset: 0, limit: 10});
+            view: 'summary', offset: 0});
+});
+
+test('default limit: 10, or 5 with view full', async()=>{
+    const {call, calls} = setup();
+    await call({category: 'people', query: text_q});
+    await call({category: 'people', query: text_q, view: 'full'});
+    assert.deepEqual(calls.map(c=>c.data.limit), [10, 5]);
 });
 
 test('category is required and only company or people', ()=>{
@@ -52,7 +59,8 @@ test('category is required and only company or people', ()=>{
 });
 
 test('text query: 1-200 characters after trim', ()=>{
-    bad({category: 'company', query: 'x'.repeat(201)});
+    bad({category: 'company', query: 'x'.repeat(201)},
+        /200 characters or less\. Shorten the query/);
     bad({category: 'company', query: '   '});
     ok({category: 'company', query: '  '+'x'.repeat(200)+'  '});
     assert.equal(parse({category: 'company',
@@ -61,10 +69,22 @@ test('text query: 1-200 characters after trim', ()=>{
 
 test('query type must match the mode', ()=>{
     bad({category: 'company', query: text_q, mode: 'ludicrous'},
-        /ludicrous takes a JSON query/);
+        /ludicrous takes a JSON object/);
     bad({category: 'company', query: tree_q}, /ludicrous takes a JSON/);
     bad({category: 'company', query: tree_q, mode: 'smart'});
+    bad({category: 'company', query: '[1]', mode: 'ludicrous'});
     ok({category: 'company', query: tree_q, mode: 'ludicrous'});
+});
+
+test('ludicrous: a JSON string query is sent as an object', async()=>{
+    const long_q = {or: Array(20).fill({text: {industry: 'software'}})};
+    const {call, calls} = setup();
+    for (const q of [tree_q, long_q])
+    {
+        await call({category: 'company', query: JSON.stringify(q),
+            mode: 'ludicrous'});
+    }
+    assert.deepEqual(calls.map(c=>c.data.query), [tree_q, long_q]);
 });
 
 test('limit 1-10 in every mode', ()=>{
@@ -100,7 +120,7 @@ test('view: summary, full (limit 5 or less) or a field list', ()=>{
     ok({category: 'people', query: text_q, view: 'full', limit: 5});
     bad({category: 'people', query: text_q, view: 'full', limit: 6},
         /view full allows limit 5 or less/);
-    bad({category: 'people', query: text_q, view: 'full'});
+    ok({category: 'people', query: text_q, view: 'full'});
     ok({category: 'people', query: text_q, view: {fields: ['name']}});
     bad({category: 'people', query: text_q, view: {fields: []}});
     bad({category: 'people', query: text_q, view: 'id_only'});
@@ -175,6 +195,19 @@ test('403 with another body gets the default rule', ()=>{
     assert.match(msg, /^Request refused: /);
 });
 
+test('500 backend_search_failed: rephrase, don\'t retry', ()=>{
+    const msg = api_error(http_error(500, {error: 'search backend request '
+        +'failed', error_code: 'backend_search_failed'}),
+    BUSINESS_SEARCH_RULES);
+    assert.match(msg, /^Search failed: .*Don't retry the same request\./);
+    assert.doesNotMatch(msg, /Try again/);
+});
+
+test('other 500 gets the default rule', ()=>{
+    assert.match(api_error(http_error(500, {error: 'internal'}),
+        BUSINESS_SEARCH_RULES), /^Service unavailable: /);
+});
+
 test('502 and 504 rules', ()=>{
     assert.match(api_error(http_error(502,
         {error: 'invalid planner response'}), BUSINESS_SEARCH_RULES),
@@ -194,12 +227,6 @@ test('400 and 429 use the default rules with the API text', ()=>{
         {error: 'Too many search requests, try again shortly'}),
     BUSINESS_SEARCH_RULES);
     assert.match(e429, /^Rate limited: .*Details: Too many search/);
-});
-
-test('500 uses the default 5xx rule', ()=>{
-    assert.match(api_error(http_error(500, {error: 'search backend '
-        +'request failed', error_code: 'backend_search_failed'}),
-    BUSINESS_SEARCH_RULES), /^Service unavailable: /);
 });
 
 test('request times out after 50 s', async()=>{

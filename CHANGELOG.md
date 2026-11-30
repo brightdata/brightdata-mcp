@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- `business_search` and `search_dataset` output is marked as untrusted web
+  content. Company and people records can hold prompt-injection text.
+- `business_search` with a 500 `backend_search_failed` says `Search failed`
+  and tells the agent to rephrase the query, not to retry in 30 seconds.
+- `business_search` with `view: "full"` and no `limit` uses limit 5
+  instead of failing.
+- `business_search` in mode `ludicrous` accepts the query as a JSON string.
+
 ### Changed
 - `web_fetch` and `scrape_batch` download only the requested format and
   its fallbacks, not every format of the page. Responses are smaller
@@ -13,6 +22,8 @@ All notable changes to this project will be documented in this file.
   30 MB together. The error tells the client to use markdown or text, or
   to fetch the pages one at a time.
 - Scraper results remove `null` fields without copying the records.
+- `business_search` description lists the `funding_stage` values and the
+  text modes.
 
 ## [4.10.0] - 2026-11-26
 
