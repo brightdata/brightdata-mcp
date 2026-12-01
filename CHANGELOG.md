@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [4.11.0] - 2026-12-01
 
 ### Added
 - `scraping_browser_hover_ref` moves the mouse over an element by ref, to
@@ -30,6 +30,8 @@ All notable changes to this project will be documented in this file.
 - Every tool sets `idempotentHint`. `get_scraper_results` has
   `openWorldHint: true`, because it returns scraped web content (#201,
   thanks @CloudCorpRecords).
+- A Bright Data account that is not active gets `Account not active` and
+  a billing link, not `URL rejected` with a request to check the URL.
 
 ### Changed
 - `web_fetch` and `scrape_batch` download only the requested format and
