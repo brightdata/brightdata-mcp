@@ -670,13 +670,8 @@ for (let {dataset_id, id, description, inputs, defaults = {},
 for (let tool of browser_tools)
 {
     external_content_tools.add(tool.name);
-    addTool({...tool, execute: async(params, ctx)=>{
-        try {
-            return wrap_external(tool.name, await tool.execute(params, ctx));
-        } catch(e){
-            throw new UserError(error_text(e, BROWSER_RULES, params));
-        }
-    }});
+    addTool({...tool,
+        execute: tool_fn(tool.name, tool.execute, BROWSER_RULES)});
 }
 
 console.error('Starting server...');
@@ -706,12 +701,17 @@ function log_error(name, e){
         console.error(`[%s] error %s`, name, redact_url_creds(e.stack));
 }
 
+// typed text and form values can be passwords
+const typed_tools = new Set(['scraping_browser_type_ref',
+    'scraping_browser_fill_form']);
+const hide_typed = (k, v)=>k=='text' || k=='value' ? '[redacted]' : v;
+
 function tool_fn(name, fn, rules = []){
     return async(data, ctx)=>{
         const clientInfo = global.mcpClientInfo;
         const clientName = clientInfo?.name || 'unknown-client';
         console.error(`[%s] executing (client=%s) %s`, name, clientName,
-            JSON.stringify(data));
+            JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
         let ts = Date.now();
         const extended_ctx = {
             ...ctx,

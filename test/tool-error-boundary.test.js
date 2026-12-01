@@ -260,3 +260,31 @@ test('the RATE_LIMIT cap is a titled error, not "execution failed"',
         +'Tell the user. Wait for the limit window to pass, or ask the user '
         +'to raise RATE_LIMIT. Details: RATE_LIMIT is 1/1h');
 });
+
+test('browser tools count toward RATE_LIMIT and typed text is not logged',
+    async t=>{
+    const stub = await start_stub_server();
+    t.after(()=>close_stub_server(stub));
+    const env = {...process.env, API_TOKEN: 'limit-token', RATE_LIMIT: '1/1h',
+        __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
+    delete env.GROUPS;
+    delete env.TOOLS;
+    const client = new Client({name: 'browser-limit-test', version: '0'},
+        {capabilities: {tools: {}}});
+    const transport = new StdioClientTransport({cwd: repo_root, env,
+        command: process.execPath, stderr: 'pipe',
+        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']});
+    let logs = '';
+    transport.stderr.on('data', d=>{ logs += d; });
+    t.after(()=>client.close());
+    await client.connect(transport);
+    await client.callTool({name: 'session_stats', arguments: {}});
+    const res = await client.callTool({name: 'scraping_browser_type_ref',
+        arguments: {ref: '1', element: 'password box',
+            text: 'typed-secret-canary'}});
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /^Call limit reached: /);
+    assert.match(logs, /\[scraping_browser_type_ref\] executing .*password box/);
+    assert.match(logs, /"text":"\[redacted\]"/);
+    assert.doesNotMatch(logs, /typed-secret-canary/);
+});

@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
   covering it receives the click.
 
 ### Fixed
+- Browser tools count toward `RATE_LIMIT` and `session_stats`, and log
+  their start and duration like the other tools. The log hides the text of
+  `scraping_browser_type_ref` and the values of `scraping_browser_fill_form`
+  (#169, thanks @karaposu).
 - `business_search` and `search_dataset` output is marked as untrusted web
   content. Company and people records can hold prompt-injection text.
 - `business_search` with a 500 `backend_search_failed` says `Search failed`
