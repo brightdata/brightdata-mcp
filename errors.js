@@ -11,6 +11,10 @@ export const ACCOUNT_RULES = [
         todo: 'Tell the user to check billing (https://brightdata.com/cp/'
             +'billing) and zone limits (https://brightdata.com/cp/zones). '
             +'Don\'t retry.'},
+    {details: /customer is not active/i, title: 'Account not active',
+        what: 'The Bright Data account is not active',
+        todo: 'Tell the user to check the account status and billing '
+            +'(https://brightdata.com/cp/billing). Don\'t retry.'},
     {details: /zone ".*" not found/, title: 'Zone not found',
         what: 'The Bright Data zone this tool uses doesn\'t exist',
         todo: 'Tell the user to create it or fix the zone setting; '

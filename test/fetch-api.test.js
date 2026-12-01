@@ -78,6 +78,9 @@ test('FETCH_RULES name the URL, the rest falls to the defaults', ()=>{
         +'for https://a.example/. Read the details. Check the URL and retry. '
         +'Details: bad');
     assert.match(err(401), /^Sign-in failed: /);
+    assert.match(api_error({isAxiosError: true, response: {status: 400,
+        data: 'Customer is not active'}}, FETCH_RULES, {url}),
+        /^Account not active: .* Don't retry\. Details: Customer is not /);
     assert.match(err(502), /^Service unavailable: .* Details: bad$/);
 });
 
