@@ -186,6 +186,7 @@ export const business_search_tool = ({tool_fn, headers, request})=>({
         readOnlyHint: true,
         destructiveHint: false,
         openWorldHint: false,
+        idempotentHint: true,
     },
     parameters: business_search_schema,
     execute: tool_fn('business_search', async({category, ...body}, ctx)=>{

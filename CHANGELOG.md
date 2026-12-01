@@ -12,6 +12,9 @@ All notable changes to this project will be documented in this file.
 - `business_search` with `view: "full"` and no `limit` uses limit 5
   instead of failing.
 - `business_search` in mode `ludicrous` accepts the query as a JSON string.
+- Every tool sets `idempotentHint`. `get_scraper_results` has
+  `openWorldHint: true`, because it returns scraped web content (#201,
+  thanks @CloudCorpRecords).
 
 ### Changed
 - `web_fetch` and `scrape_batch` download only the requested format and
