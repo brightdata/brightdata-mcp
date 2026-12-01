@@ -97,3 +97,24 @@ test('GROUPS limits the tools to that group', async t=>{
     assert.ok(names.includes('scraping_browser_navigate'));
     assert.ok(!names.includes('run_scraper'));
 });
+
+test('a TOOLS name that matches no tool is logged', async t=>{
+    const stub = await start_stub_server();
+    t.after(()=>close_stub_server(stub));
+    const env = {...process.env, API_TOKEN: 'scraper-test-token',
+        __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`,
+        GROUPS: '', TOOLS: 'web_fetch,Web_Fetch,scrape_as_markdown,'
+            +'web_data_amazon_product'};
+    const client = new Client({name: 'scraper-tools-test', version: '0'},
+        {capabilities: {tools: {}}});
+    const transport = new StdioClientTransport({cwd: repo_root, env,
+        command: process.execPath, stderr: 'pipe',
+        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']});
+    let logs = '';
+    transport.stderr.on('data', d=>{ logs += d; });
+    t.after(()=>client.close());
+    await client.connect(transport);
+    await client.listTools();
+    const warned = logs.match(/TOOLS: "[^"]+" matches no tool/g);
+    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool']);
+});

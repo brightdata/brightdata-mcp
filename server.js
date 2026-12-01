@@ -203,7 +203,9 @@ let server = new FastMCP({
 });
 let debug_stats = {tool_calls: {}, session_calls: 0, call_timestamps: []};
 
+const tool_names = new Set();
 const addTool = (tool) => {
+    tool_names.add(tool.name);
     if (allowed_tools.size>0 && !allowed_tools.has(tool.name))
         return;
     server.addTool(tool);
@@ -672,6 +674,12 @@ for (let tool of browser_tools)
     external_content_tools.add(tool.name);
     addTool({...tool,
         execute: tool_fn(tool.name, tool.execute, BROWSER_RULES)});
+}
+
+for (const name of custom_tools)
+{
+    if (!resolve_tool(name).some(t=>tool_names.has(t)))
+        console.error(`TOOLS: "${name}" matches no tool and is ignored`);
 }
 
 console.error('Starting server...');

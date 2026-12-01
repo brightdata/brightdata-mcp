@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
   covering it receives the click.
 
 ### Fixed
+- A `TOOLS` name that matches no tool is logged at startup, for example a
+  typo or wrong case (#171, thanks @karaposu).
 - Browser tools count toward `RATE_LIMIT` and `session_stats`, and log
   their start and duration like the other tools. The log hides the text of
   `scraping_browser_type_ref` and the values of `scraping_browser_fill_form`
