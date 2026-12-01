@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `scraping_browser_hover_ref` moves the mouse over an element by ref, to
+  open menus, tooltips and other content shown on hover (#206, thanks
+  @Rutvij97).
+- `scraping_browser_click_ref` takes an optional `force` that skips the
+  checks that the element is stable, enabled and not covered.
+  The click is still sent at the element's position, so an element
+  covering it receives the click.
+
 ### Fixed
 - `business_search` and `search_dataset` output is marked as untrusted web
   content. Company and people records can hold prompt-injection text.
