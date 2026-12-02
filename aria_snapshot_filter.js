@@ -65,14 +65,10 @@ export class Aria_snapshot_filter {
     }
 
     static filter_snapshot(snapshot_text){
-        try {
-            const elements = this.parse_playwright_snapshot(snapshot_text);
-            if (elements.length==0)
-                return 'No interactive elements found';
-            return this.format_compact(elements);
-        } catch(e){
-            return `Error filtering snapshot: ${e.message}`;
-        }
+        const elements = this.parse_playwright_snapshot(snapshot_text);
+        if (elements.length==0)
+            return 'No interactive elements found';
+        return this.format_compact(elements);
     }
 
     static format_dom_elements(elements){

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {Browser_session} from '../browser_session.js';
+import {Aria_snapshot_filter} from '../aria_snapshot_filter.js';
 
 // Parse emitted fixture refs, not the attributes used internally by the locator.
 const refs_from = snapshot=>{
@@ -23,6 +24,10 @@ const ref_for = (snapshot, label)=>{
     return ref;
 };
 const have_browser = existsSync(chromium.executablePath());
+
+test('snapshot filter failure throws instead of posing as elements', ()=>{
+    assert.throws(()=>Aria_snapshot_filter.filter_snapshot({}), TypeError);
+});
 
 test('filtered snapshot references preserve targets over real CDP', {
     skip: !have_browser && !process.env.CI
