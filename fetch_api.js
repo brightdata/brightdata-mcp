@@ -70,6 +70,19 @@ export const site_not_found = {details: /could not resolve host/i,
     title: 'Site not found', what: '{host} doesn\'t resolve',
     todo: 'Check the URL spelling; retrying won\'t help.'};
 
+// checked before PAGE_RULES only when the request set a country
+export const COUNTRY_RULES = [
+    {page: 'bad_cmd_arg', details: /country/i, title: 'Country not supported',
+        what: 'Bright Data does not accept country "{country}"',
+        todo: 'Use a 2-letter ISO code such as us, de, jp, or omit country.'},
+    {page: 'proxy', details: /no_peer/, title: 'Country not available',
+        what: 'No proxy IPs are available in "{country}"',
+        todo: 'Use another country or omit country.'},
+    {page: 'proxy_config', title: 'Country not available',
+        what: 'Fetching from "{country}" is not allowed',
+        todo: 'Use another country or omit country.'},
+];
+
 export const PAGE_RULES = [
     site_not_found,
     {page: 'dead_page', title: 'Page not found',
@@ -192,8 +205,13 @@ const cut_note = (start, end, len, snapshot_id)=>{
 export const to_page = (record, format = 'markdown', paging = {})=>{
     const {start = 0, snapshot_id, max = max_chars} = paging;
     const url = record.input?.url||record.url;
+    const country = record.input?.country;
     if (record.error_code)
-        return {url, error: describe(read_record(record), PAGE_RULES, {url})};
+    {
+        const rules = country ? [...COUNTRY_RULES, ...PAGE_RULES] : PAGE_RULES;
+        return {url, error: describe(read_record(record), rules,
+            {url, country})};
+    }
     let content = field_text(record, format);
     const notes = [];
     const alt = !content.trim() && fallback_formats
@@ -302,7 +320,7 @@ const batch_records = async(runner, snapshot_id, headers, timing, start)=>{
 };
 
 export const batch_pages = async({runner, urls, format = 'markdown', headers,
-    timing = batch_timing})=>
+    country, timing = batch_timing})=>
 {
     const start = Date.now();
     let snapshot_id;
@@ -310,7 +328,8 @@ export const batch_pages = async({runner, urls, format = 'markdown', headers,
         snapshot_id = await runner.trigger({dataset_id: fetch_dataset_id,
             method: 'collect_by_url', headers,
             custom_output_fields: output_fields(format),
-            input: [...new Set(urls.map(ascii_url))].map(url=>({url}))});
+            input: [...new Set(urls.map(ascii_url))]
+                .map(url=>({url, ...country && {country}}))});
     } catch(e){
         throw new UserError(api_error(e, BATCH_RULES));
     }

@@ -48,6 +48,13 @@ test('a ready batch returns every page in input order, one trigger', async()=>{
     assert.equal(calls.some(c=>c[0]=='cancel'), false);
 });
 
+test('a batch sends its country with every URL', async()=>{
+    const {runner, calls} = fake();
+    await batch_pages({runner, urls, country: 'de', timing});
+    assert.deepEqual(calls.find(c=>c[0]=='trigger'), ['trigger',
+        [{url: urls[0], country: 'de'}, {url: urls[1], country: 'de'}]]);
+});
+
 test('a batch asks only for the output_fields of its format', async()=>{
     const {runner} = fake();
     await batch_pages({runner, urls, format: 'text', timing});

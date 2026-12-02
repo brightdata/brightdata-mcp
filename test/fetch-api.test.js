@@ -60,6 +60,24 @@ test('to_page maps API error codes', ()=>{
         +'text');
 });
 
+test('to_page names the country when a country request fails', ()=>{
+    const err = (country, error_code, error)=>to_page(record({error_code,
+        error, markdown: null, input: {url: 'https://a.example/',
+        country}})).error;
+    assert.match(err('zz', 'bad_cmd_arg', 'Crawler error: country '
+        +'validation error: country code does not belong to a country'),
+        /^Country not supported: .* country "zz"/);
+    assert.match(err('aq', 'proxy', 'Crawler error: Navigation failed for '
+        +'https://a.example/: Unexpected Status 502 (no_peer)'),
+        /^Country not available: No proxy IPs .* "aq"/);
+    assert.match(err('kp', 'proxy_config', 'Crawler error: tunneling socket '
+        +'could not be established, statusCode=403'),
+        /^Country not available: Fetching from "kp" is not allowed/);
+    assert.match(err('de', 'proxy', 'Access denied'), /^Fetch failed: /);
+    assert.match(err('de', 'bad_cmd_arg', 'Local host'), /^URL not allowed: /);
+    assert.match(err(undefined, 'proxy', '502 (no_peer)'), /^Fetch failed: /);
+});
+
 test('to_page flags empty and binary pages', ()=>{
     const err = extra=>to_page(record(extra)).error;
     assert.match(err({markdown: '', html2text: ' '}), /^Empty page: /);

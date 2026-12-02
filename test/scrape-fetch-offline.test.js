@@ -45,6 +45,19 @@ test('web_fetch on the Fetch API, fully offline', async t=>{
         r.body?.[0]?.url=='https://good.example/');
     assert.equal(new URL(sent.url, 'http://x').searchParams
         .get('custom_output_fields'), output_fields('markdown'));
+    assert.equal('country' in sent.body[0], false);
+
+    const de = await scrape('https://good.example/', {country: 'de'});
+    assert.equal(de.is_error, false);
+    assert.deepEqual(stub.observed_requests.at(-1).body,
+        [{url: 'https://good.example/', country: 'de'}]);
+    const sent_count = stub.observed_requests.length;
+    const usa = await client.callTool({name: 'web_fetch', arguments:
+        {url: 'https://good.example/', country: 'usa'}})
+        .then(r=>r.isError && r.content[0].text, e=>e.message);
+    assert.match(usa, /country/);
+    assert.equal(stub.observed_requests.length, sent_count,
+        'a bad country never reaches the API');
 
     const slow = await scrape('https://slow.example/');
     assert.equal(slow.is_error, true);

@@ -259,7 +259,7 @@ addTool({
 const fetch_deadline_ms = 45000;
 const scrape_url = 'https://api.brightdata.com/datasets/v3/scrape';
 
-async function fetch_scrape(url, format, headers){
+async function fetch_scrape(url, format, headers, country){
     const deadline = Date.now()+fetch_deadline_ms;
     for (let attempt = 0; ; attempt++)
     {
@@ -268,7 +268,8 @@ async function fetch_scrape(url, format, headers){
                 params: {dataset_id: fetch_dataset_id, format: 'json',
                     include_errors: true,
                     custom_output_fields: output_fields(format)},
-                data: [{url}], headers, maxContentLength: max_page_bytes,
+                data: [{url, ...country && {country}}], headers,
+                maxContentLength: max_page_bytes,
                 signal: AbortSignal.timeout(deadline-Date.now())});
         } catch(e){
             if (attempt || !(e.response?.status>=500)
@@ -282,7 +283,10 @@ async function fetch_scrape(url, format, headers){
 
 async function fetch_page(url, format, headers, paging = {}){
     let response;
-    try { response = await fetch_scrape(ascii_url(url), format, headers); }
+    try {
+        response = await fetch_scrape(ascii_url(url), format, headers,
+            paging.country);
+    }
     catch(e){ return {url, error: api_error(e, FETCH_RULES, {url, format})}; }
     if (response.status==202)
     {
@@ -316,18 +320,21 @@ async function read_snapshot(url, format, headers, paging){
             +'record for this URL')};
 }
 
-async function scrape_urls(urls, format, headers){
+async function scrape_urls(urls, format, headers, country){
     const unique = [...new Set(urls)];
     if (unique.length==1)
     {
-        const page = await fetch_page(unique[0], format, headers);
+        const page = await fetch_page(unique[0], format, headers, {country});
         return urls.map(()=>page);
     }
-    return batch_pages({runner: fetch_runner, urls, format, headers});
+    return batch_pages({runner: fetch_runner, urls, format, headers,
+        country});
 }
 
 const format_param = z.enum(Object.keys(fetch_formats)).optional()
     .default('markdown');
+const country_param = z.string().regex(/^[A-Za-z]{2}$/).optional()
+    .describe('Fetch from this country: 2-letter ISO code, e.g. "us", "de"');
 
 addTool({
     name: 'web_fetch',
@@ -350,17 +357,18 @@ addTool({
         idempotentHint: true,
     },
     parameters: z.object({url: z.string().url(), format: format_param,
+        country: country_param,
         snapshot_id: z.string().optional()
             .describe('From next in a cut result'),
         start: z.number().int().min(0).optional().default(0)
             .describe('Character offset to read from, from next')}),
-    execute: tool_fn('web_fetch', async({url, format, snapshot_id,
+    execute: tool_fn('web_fetch', async({url, format, country, snapshot_id,
         start}, ctx)=>
     {
         const headers = api_headers(ctx.clientName, 'web_fetch');
         const page = snapshot_id ? await read_snapshot(url, format, headers,
             {snapshot_id, start})
-            : await fetch_page(url, format, headers, {start});
+            : await fetch_page(url, format, headers, {start, country});
         if (page.error)
             throw new UserError(page.error);
         return JSON.stringify(page);
@@ -416,10 +424,11 @@ addTool({
     parameters: z.object({
         urls: z.array(z.string().url()).min(1).max(5),
         format: format_param,
+        country: country_param,
     }),
-    execute: tool_fn('scrape_batch', async({urls, format}, ctx)=>{
+    execute: tool_fn('scrape_batch', async({urls, format, country}, ctx)=>{
         const items = await scrape_urls(urls, format,
-            api_headers(ctx.clientName, 'scrape_batch'));
+            api_headers(ctx.clientName, 'scrape_batch'), country);
         return JSON.stringify(items);
     }),
 });
