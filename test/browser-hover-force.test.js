@@ -59,8 +59,11 @@ test('hover_ref and click_ref force act on a real page', {
         headless: true,
         args: ['--remote-debugging-port=0'],
     });
-    const [port] = (await readFile(path.join(profile, 'DevToolsActivePort'),
-        'utf8')).trim().split('\n');
+    // Chromium writes the file after launch returns
+    const port_file = path.join(profile, 'DevToolsActivePort');
+    for (let i = 0; i<100 && !existsSync(port_file); i++)
+        await new Promise(done=>setTimeout(done, 100));
+    const [port] = (await readFile(port_file, 'utf8')).trim().split('\n');
     session = new Browser_session({cdp_endpoint: `http://127.0.0.1:${port}`});
     const page = await session.get_page();
     await page.setViewportSize({width: 1100, height: 800});
