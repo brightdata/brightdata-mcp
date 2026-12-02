@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.12.0] - 2026-12-02
+
+### Added
+- `web_fetch` and `scrape_batch` take an optional `country` (2-letter
+  code, e.g. `us`, `de`) to fetch pages as seen from that country. To
+  compare a page across countries, call `web_fetch` once per country
+  (#156, thanks @Yashash4).
+- A country that Bright Data does not accept or has no IPs in gets
+  `Country not supported` or `Country not available`, not `URL not
+  allowed` or advice that the site blocked the request.
+
+### Fixed
+- `scraping_browser_snapshot` with `filtered` returns an error when the
+  snapshot cannot be filtered, not the error text as the element list
+  (#174, thanks @karaposu).
+
 ## [4.11.0] - 2026-12-01
 
 ### Added

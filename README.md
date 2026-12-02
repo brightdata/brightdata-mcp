@@ -411,6 +411,7 @@ Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub da
 - **Structured data from a known platform (Amazon, LinkedIn, TikTok, npm, PyPI, etc.):** `search_scrapers` → `get_scraper_details` → `run_scraper`. Returns JSON records. If the run takes longer than 45 seconds, `run_scraper` returns a `snapshot_id`: check it with `get_scraper_progress`, then read the records with `get_scraper_results`
 - **Find companies or people by description or criteria** (industry, location, size, title): `business_search`. One call, ranked records, no URL needed
 - **Raw HTML:** `web_fetch` with `format: 'html'`
+- **Page as seen from a country:** `web_fetch` or `scrape_batch` with `country: 'de'` (2-letter code). To compare countries, call `web_fetch` once per country
 - **Page cut at 40,000 characters:** call `web_fetch` again with `snapshot_id` and `start` from the result's `next` field, in the same format. The rest is read from the saved page at no extra cost. The saved page keeps only the format you asked for: for another format, call `web_fetch` without `snapshot_id`
 - **Very large pages:** `web_fetch` refuses a page over 20 MB, and `scrape_batch` refuses pages over 30 MB together. The error tells you what to do: use markdown or text, or fetch the pages one at a time
 - **Page needs JavaScript or interaction (click, type, scroll):** `scraping_browser_*` tools. The scrape tools don't render JavaScript
