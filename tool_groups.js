@@ -5,7 +5,8 @@ const base_tools = ['search_engine', 'web_fetch',
     'ask_brightdata_assistant'];
 const scraper_tools = [...base_tools, ...scraper_tool_names];
 const dataset_search = ['list_dataset_fields', 'search_dataset',
-    'business_search'];
+    'business_search', 'list_marketplace_datasets', 'query_dataset',
+    'collect_dataset'];
 const ai_tools = ['chatgpt_ai_insights'];
 
 export const GROUPS = {
