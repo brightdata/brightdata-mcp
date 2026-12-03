@@ -1,0 +1,58 @@
+{
+  "selectedTaskDefinitionIds": [
+    "tskver_bd39785f05bd0935787f8e83",
+    "tskver_26833bc58f3fea0ce7e5b9ce",
+    "tskver_c5a9d3720fa4575574eca93f",
+    "tskver_221f1b63955f694a5ba1056f",
+    "tskver_5a71a239cf6b21263a11ea46",
+    "tskver_a8987f417480773b5a590c7c",
+    "tskver_fedb40e4587b38860b78d2ec",
+    "tskver_4acb17788201dae10c466391",
+    "tskver_f1c628f9c12c48944165cc30",
+    "tskver_38e14cb3b2809a8e5ff9c3d3",
+    "tskver_68e6074693d205ad1ab589d9",
+    "tskver_e24369c02e05c3eae19bb9ec"
+  ],
+  "treatments": [
+    {
+      "clientId": "trt_809a2b596f4da61bf69ec3cd:0",
+      "name": "Bright Data MCP (local, latest)",
+      "skillVersionIds": [],
+      "mcpServerVersionIds": ["mcpver_9ce16d34b4118532abf35c36"],
+      "cliVersionIds": [],
+      "sdkVersionIds": [],
+      "treatmentDefinitionId": "trt_809a2b596f4da61bf69ec3cd",
+      "treatmentKey": "custom-bright-data-mcp-local-latest-910f0f2d",
+      "contentHash": "8416cd7cdd4135f14b2ad0e2d732b3764871f63cebfd4c60c2c755a81b4bb206"
+    },
+    {
+      "clientId": "clone:trt_8983f306dbf211bd9e48c1fc:1",
+      "name": "Bright Data MCP (hosted)",
+      "skillVersionIds": [],
+      "mcpServerVersionIds": ["mcpver_312008a3737fa0d685e73dcb"],
+      "cliVersionIds": [],
+      "sdkVersionIds": [],
+      "treatmentDefinitionId": "trt_8983f306dbf211bd9e48c1fc",
+      "treatmentKey": "custom-bright-data-mcp-hosted-df0605b6",
+      "sourceTreatment": "skill",
+      "contentHash": "fff2988f1e1da9f09fe3e07dfce47b0d324db77dff97a4fd0f012d208c33a016"
+    }
+  ],
+  "referenceTreatmentClientId": "clone:trt_8983f306dbf211bd9e48c1fc:1",
+  "projectConfigurationRevision": 3,
+  "organizationConfigurationRevision": 35,
+  "agentSelections": [
+    { "projectAgentModelBindingId": "agm_c3aa7bd47c21571f19e7009f", "effortLevel": null }
+  ],
+  "projectAiSelections": [
+    { "role": "judge", "providerConnectionId": "aic_35a7f804bf16ee8e798dfd64", "providerModelId": "aim_aaabe2542634fccfbdfe71db", "effortLevel": null },
+    { "role": "sweep", "providerConnectionId": "aic_35a7f804bf16ee8e798dfd64", "providerModelId": "aim_aaabe2542634fccfbdfe71db", "effortLevel": null },
+    { "role": "consolidation", "providerConnectionId": "aic_35a7f804bf16ee8e798dfd64", "providerModelId": "aim_aaabe2542634fccfbdfe71db", "effortLevel": null }
+  ],
+  "trialCount": 1,
+  "evals": true,
+  "insights": true,
+  "label": "Smoke check: 12 reliable tasks on Bright Data MCP (local latest + hosted)",
+  "launchAttemptId": "smoke-check-12-tasks-v3",
+  "entrySource": "agent"
+}

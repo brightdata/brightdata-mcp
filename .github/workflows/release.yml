@@ -21,3 +21,30 @@ jobs:
       - run: npm test
       - run: npm audit signatures
       - run: npm publish --provenance --access public
+      - name: Wait for npm
+        id: npm
+        continue-on-error: true
+        run: |
+          for i in $(seq 30); do
+            [ "$(npm view @brightdata/mcp version)" = "${GITHUB_REF_NAME#v}" ] && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Launch Oqoqo experiment
+        if: steps.npm.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        env:
+          OQOQO_API_KEY: ${{ secrets.OQOQO_API_KEY }}
+          OQOQO_INSTALL_DIR: ${{ runner.temp }}/oqoqo
+          PRJ: prj_bd9154c3792711fda5c4ae8e
+          PLAN: ${{ runner.temp }}/plan.json
+        run: |
+          curl -fsSL https://oqoqo.ai/install | sh
+          oqoqo="$OQOQO_INSTALL_DIR/oqoqo"
+          "$oqoqo" experiments preflight --project-id "$PRJ" \
+            --plan-file oqoqo/experiment.json --require-ready --output json \
+            | jq --arg id "release-$GITHUB_REF_NAME" \
+              '.data.plan | .launchAttemptId = $id' > "$PLAN"
+          "$oqoqo" experiments launch --project-id "$PRJ" \
+            --plan-file "$PLAN" --output json
