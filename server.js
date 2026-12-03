@@ -13,6 +13,8 @@ import {create_scraper_catalog} from './scraper_catalog.js';
 import {create_scraper_run} from './scraper_run.js';
 import {scraper_tools, COLLECTION_RULES} from './scraper_tools.js';
 import {business_search_tool} from './business_search.js';
+import {create_marketplace_catalog} from './marketplace_catalog.js';
+import {marketplace_tools, DATASET_NOT_FOUND} from './marketplace_tools.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
     from './sophie_assistant.js';
 import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
@@ -433,19 +435,21 @@ addTool({
     }),
 });
 
-const SEARCHABLE_DATASETS_DESC = [
-    'Supported dataset_id values:',
+const SEARCHABLE_DATASETS = [
     '- gd_l1viktl72bvl7bjuj0: LinkedIn people profiles',
     '- gd_me5ppxjr2ge6icjuh0: LinkedIn people profiles (contact-enriched)',
     '- gd_l1vikfnt1wgvvqz95w: LinkedIn company information',
 ].join('\n');
+const SEARCHABLE_DATASETS_DESC = 'Supported dataset_id values:\n'
+    +SEARCHABLE_DATASETS;
 
 addTool({
     name: 'list_dataset_fields',
-    description: 'List the filterable fields of a searchable dataset '
-        +'(field name, type, and description). Call this before '
-        +'search_dataset to learn which field names and types you can '
-        +'filter on.\n'+SEARCHABLE_DATASETS_DESC,
+    description: 'List the filterable fields of a dataset (field name, '
+        +'type, and description). Call this before search_dataset or '
+        +'query_dataset to learn which field names and types you can filter '
+        +'on. Takes a dataset_id from list_marketplace_datasets, or one of '
+        +'the search_dataset ids:\n'+SEARCHABLE_DATASETS,
     annotations: {
         title: 'List Dataset Fields',
         readOnlyHint: true,
@@ -453,16 +457,18 @@ addTool({
         openWorldHint: false,
         idempotentHint: true,
     },
-    parameters: z.object({dataset_id: dataset_id_schema}),
+    parameters: z.object({dataset_id: z.string()
+        .describe('dataset_id from list_marketplace_datasets, or a '
+            +'search_dataset id')}),
     execute: tool_fn('list_dataset_fields', async({dataset_id}, ctx)=>{
         let response = await base_request({
-            url: `https://api.brightdata.com/datasets/${dataset_id}`
-                +`/metadata`,
+            url: `https://api.brightdata.com/datasets/`
+                +`${encodeURIComponent(dataset_id)}/metadata`,
             method: 'GET',
             headers: api_headers(ctx.clientName, 'list_dataset_fields'),
         });
         return JSON.stringify(metadata_to_fields(response.data));
-    }),
+    }, [DATASET_NOT_FOUND, ...DATASET_RULES]),
 });
 
 addTool({
@@ -475,6 +481,7 @@ addTool({
         +'A filter is a tree: a group {operator:"and"|"or", filters:[...]} '
         +'or a leaf {name, value, operator}. Max nesting depth 3.\n'
         +'Leaf operators: '+FILTER_OPERATORS.join(', ')+'.\n'
+        +'For any other dataset, use query_dataset.\n'
         +SEARCHABLE_DATASETS_DESC,
     annotations: {
         title: 'Search Dataset',
@@ -528,6 +535,13 @@ addTool(business_search_tool({tool_fn,
     headers: (ctx, name)=>api_headers(ctx.clientName, name),
     request: config=>axios(config)}));
 
+for (const tool of marketplace_tools({catalog: create_marketplace_catalog(),
+    tool_fn, headers: (ctx, name)=>api_headers(ctx.clientName, name),
+    request: config=>axios(config)}))
+{
+    addTool(tool);
+}
+
 for (const tool of scraper_tools({catalog: create_scraper_catalog(),
     runner: create_scraper_run(), tool_fn,
     headers: (ctx, name)=>api_headers(ctx.clientName, name)}))
@@ -536,6 +550,8 @@ for (const tool of scraper_tools({catalog: create_scraper_catalog(),
 }
 external_content_tools.add('search_dataset');
 external_content_tools.add('business_search');
+external_content_tools.add('query_dataset');
+external_content_tools.add('collect_dataset');
 external_content_tools.add('run_scraper');
 external_content_tools.add('get_scraper_results');
 
