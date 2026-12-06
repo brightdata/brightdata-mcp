@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `list_marketplace_datasets`, `query_dataset` and `collect_dataset` filter
+  any Bright Data Marketplace dataset by exact field values. The dataset
+  list comes from the API and is cached for 24 hours. `query_dataset`
+  starts a job and `collect_dataset` waits for it, up to 45 seconds per
+  call; after 5 minutes it hands the `snapshot_id` to the user. A filter
+  that matches nothing returns 0 records. Results over 40,000 characters
+  are saved to a private temporary file with the same untrusted-data
+  notice as a reply. `collect_dataset` uses the fields given to
+  `query_dataset` unless it gets its own. The 3 LinkedIn datasets answer
+  at once, with `total_hits`.
+- `list_dataset_fields` takes any Marketplace dataset ID.
+
 ## [4.12.0] - 2026-12-02
 
 ### Added

@@ -13,8 +13,11 @@
 |get_scraper_results|Records of a finished scraper run.|
 |refresh_scrapers|Reload the scraper list now instead of waiting for the daily refresh.|
 |chatgpt_ai_insights|Send a prompt to ChatGPT and get its answer back as Markdown. Useful for GEO and LLM-as-a-judge.|
-|list_dataset_fields|List the filterable fields (name, type, description) of a searchable LinkedIn dataset. Call before search_dataset.|
+|list_dataset_fields|List the filterable fields (name, type, description) of a dataset. Call before search_dataset or query_dataset.|
 |search_dataset|Search a stored dataset by a filter and get up to 10 matching records directly, with a cursor for more.|
+|list_marketplace_datasets|Find a Bright Data Marketplace dataset (pre-collected records) by name. Returns dataset ID, name and size.|
+|query_dataset|Filter any Marketplace dataset by exact field values. Starts a job (a minute to over an hour) and returns a snapshot ID; the 3 LinkedIn datasets return records at once. Each record is billed.|
+|collect_dataset|Get the records of a query_dataset job; returns pending while it is still running, and hands the snapshot ID to the user after 5 minutes. Results over 40,000 characters are saved to a file, marked as untrusted data like a reply.|
 |scraping_browser_navigate|Open or reuse a scraping-browser session and navigate to the provided URL, resetting tracked network requests.|
 |scraping_browser_go_back|Navigate the active scraping-browser session back to the previous page and report the new URL and title.|
 |scraping_browser_go_forward|Navigate the active scraping-browser session forward to the next page and report the new URL and title.|

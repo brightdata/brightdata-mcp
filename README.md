@@ -18,7 +18,7 @@
   <a href="#quick-start">Quick Start</a> •
   <a href="#pricing-and-free-tier">Pricing</a> •
   <a href="#use-cases">Use Cases</a> •
-  <a href="#tools-reference-31-tools">Tools</a> •
+  <a href="#tools-reference-34-tools">Tools</a> •
   <a href="#agent-skills">Agent Skills</a> •
   <a href="#documentation">Docs</a> •
   <a href="#support">Support</a>
@@ -32,12 +32,13 @@
 
 ## Overview
 
-The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **31 tools** covering:
+The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **34 tools** covering:
 
 - **Web search** — Bing and Google results as structured data
 - **Page scraping (Fetch API)** — any URL as Markdown, text, HTML or JSON-LD. Long pages can be read in parts
 - **Structured data (Web Scraper API)** — clean JSON from 1,200+ pre-built scrapers: Amazon, LinkedIn, Instagram, TikTok, YouTube, X, Reddit, Facebook, Crunchbase, Zillow, npm, PyPI and more, without parsing HTML. Six tools find and run any of them
 - **Business Search** — find companies or people (LinkedIn data) by description or criteria, ranked, in one call
+- **Dataset Marketplace** — exact filters on Bright Data's pre-collected datasets (Amazon, Airbnb, Zillow and more), billed per record
 - **Browser automation** — navigate, click, type, screenshot, and read pages in a remote browser session
 - **LLM response collection** — send a prompt to ChatGPT and get the answer text back as Markdown
 
@@ -349,7 +350,7 @@ Gather source material from many pages at once, filtered by recency and relevanc
 
 Tools are organized into groups so you only load what you need. Fewer tools means less context for your agent to process.
 
-- With no `GROUPS` or `TOOLS`, all 31 tools are enabled. Setting either one limits the server to those tools only
+- With no `GROUPS` or `TOOLS`, all 34 tools are enabled. Setting either one limits the server to those tools only
 - `GROUPS` enables tool bundles. Comma-separated: `GROUPS="scrapers,browser"` (local) or `&groups=scrapers,browser` (hosted URL)
 - `TOOLS` adds individual tools on top: `TOOLS="scrape_batch,session_stats"`. On its own, it enables only the tools you list
 - Every group also includes `search_engine`, `web_fetch` and `ask_brightdata_assistant`
@@ -362,7 +363,7 @@ Tools are organized into groups so you only load what you need. Fewer tools mean
 | `geo` | ChatGPT response collection | 1 |
 | `advanced_scraping` | Batch tools, session stats | 3 |
 
-Older group IDs (`ecommerce`, `social`, `business`, `finance`, `research`, `app_stores`, `travel`, `code`) still work and enable the `scrapers` tools; `social` and `business` also add `business_search`, `search_dataset` and `list_dataset_fields`. Old `web_data_*` names in `TOOLS` enable the `scrapers` tools too.
+Older group IDs (`ecommerce`, `social`, `business`, `finance`, `research`, `app_stores`, `travel`, `code`) still work and enable the `scrapers` tools; `social` and `business` also add `business_search`, `search_dataset`, `list_dataset_fields`, `list_marketplace_datasets`, `query_dataset` and `collect_dataset`. Old `web_data_*` names in `TOOLS` enable the `scrapers` tools too.
 
 ### Configuration examples
 
@@ -402,7 +403,7 @@ Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub da
 
 ---
 
-## Tools Reference (31 Tools)
+## Tools Reference (34 Tools)
 
 ### Which tool to use
 
@@ -410,6 +411,7 @@ Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub da
 - **Need to find information:** `search_engine`. Multiple queries (up to 5): `search_engine_batch`
 - **Structured data from a known platform (Amazon, LinkedIn, TikTok, npm, PyPI, etc.):** `search_scrapers` → `get_scraper_details` → `run_scraper`. Returns JSON records. If the run takes longer than 45 seconds, `run_scraper` returns a `snapshot_id`: check it with `get_scraper_progress`, then read the records with `get_scraper_results`
 - **Find companies or people by description or criteria** (industry, location, size, title): `business_search`. One call, ranked records, no URL needed
+- **Records from a stored dataset by field values** (for example Amazon products under $30): `list_marketplace_datasets` → `list_dataset_fields` → `query_dataset` → `collect_dataset`. Records are pre-collected, not live, and each record is billed
 - **Raw HTML:** `web_fetch` with `format: 'html'`
 - **Page as seen from a country:** `web_fetch` or `scrape_batch` with `country: 'de'` (2-letter code). To compare countries, call `web_fetch` once per country
 - **Page cut at 40,000 characters:** call `web_fetch` again with `snapshot_id` and `start` from the result's `next` field, in the same format. The rest is read from the saved page at no extra cost. The saved page keeps only the format you asked for: for another format, call `web_fetch` without `snapshot_id`
@@ -495,15 +497,18 @@ Use for Generative Engine Optimization (tracking how LLMs describe your brand) a
 </details>
 
 <details>
-<summary><b>Business and Dataset Search — 3 tools</b></summary>
+<summary><b>Business and Dataset Search — 6 tools</b></summary>
 
-Search stored LinkedIn company and people data; returns matching records at once, with no scraper run.
+Search stored data, with no scraper run: LinkedIn companies and people, and Bright Data Marketplace datasets.
 
 | Tool | Description | Group |
 |------|-------------|-------|
 | `business_search` | Companies or people (`category`) by description or criteria. Up to 10 ranked records per call. Modes: `instant` (default, plain text), `smart` (plain text, AI reranking), `ludicrous` (exact JSON filters, can page past 100). Views: `summary` (default), `full` (`limit` 5 or less), or a field list | default / `social`, `business` |
-| `list_dataset_fields` | Filterable fields of a dataset (name, type, description). Call before `search_dataset` | default / `social`, `business` |
+| `list_dataset_fields` | Filterable fields of a dataset (name, type, description). Call before `search_dataset` or `query_dataset` | default / `social`, `business` |
 | `search_dataset` | Exact filters on raw dataset fields, up to 10 records per call, with a cursor for more. Also the contact-enriched people dataset | default / `social`, `business` |
+| `list_marketplace_datasets` | Find a Marketplace dataset by name: `dataset_id`, name and size (records). Loaded from the API and cached for 24 hours | default / `social`, `business` |
+| `query_dataset` | Exact filters on any Marketplace dataset, up to 25 records. Starts a job (a minute to over an hour) and returns a `snapshot_id`; the 3 LinkedIn datasets answer at once, with `total_hits`. Each record is billed; the filter API allows 5 calls per minute | default / `social`, `business` |
+| `collect_dataset` | Records of a `query_dataset` job. Waits up to 45 seconds (default 25); if the job is still running, returns `pending`: call again. After 5 minutes it stops and hands the `snapshot_id` to the user. Results over 40,000 characters are saved to a file (`records_file`) with the same untrusted-data notice as a reply. Uses the `fields` given to `query_dataset` unless it gets its own | default / `social`, `business` |
 
 `business_search` examples:
 
