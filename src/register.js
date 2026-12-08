@@ -11,12 +11,13 @@ const to_result = value=>{
 // 2026 clients send their info with every request; 2025 clients only in
 // initialize. Elicitation is a 2025 request; on a 2026 request the SDK
 // throws, so such a client counts as one that cannot be asked.
+// The SDK lifts the 2026 per-request keys out of _meta into envelope.
 const tool_ctx = (server, ctx)=>{
-    const meta = ctx.mcpReq._meta||{};
-    const legacy = !meta[CLIENT_INFO_META_KEY];
-    const progress_token = meta.progressToken;
+    const envelope = ctx.mcpReq.envelope;
+    const legacy = !envelope;
+    const progress_token = ctx.mcpReq._meta?.progressToken;
     return {
-        client_info: meta[CLIENT_INFO_META_KEY]
+        client_info: envelope?.[CLIENT_INFO_META_KEY]
             || server.server.getClientVersion(),
         signal: ctx.mcpReq.signal,
         reportProgress: async p=>progress_token!==undefined
