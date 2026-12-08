@@ -1,6 +1,11 @@
 'use strict'; /*jslint node:true es9:true*/
 import {redact_url_creds} from './safe_error.js';
 
+// An error whose message is written for the agent and is returned as is.
+export class UserError extends Error {
+    name = 'UserError';
+}
+
 // Every error the agent sees: "<Title>: <what happened>. <what to do>
 // Details: <details>". Rules are checked in order, first match wins:
 // account rules, then the tool's own rules, then the defaults.

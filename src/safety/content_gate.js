@@ -47,17 +47,6 @@ export function find_config_instruction(text){
     return {index: first.index, snippet};
 }
 
-// fastmcp's tool ctx.session is the auth object, not the session. The
-// FastMCPSession -- which carries clientCapabilities and the SDK server --
-// is found in server.sessions by ctx.sessionId. Single-client stdio has one
-// session and no id, so fall back to it; never guess across several.
-export function select_session(sessions, sessionId){
-    const list = Array.isArray(sessions) ? sessions : [];
-    if (sessionId!==undefined && sessionId!==null)
-        return list.find(s=>s.sessionId===sessionId) || null;
-    return list.length===1 ? list[0] : null;
-}
-
 const gate_enabled = process.env.CONTENT_GATE!=='off';
 const gate_timeout_ms = Math.max(5,
     parseInt(process.env.CONTENT_GATE_TIMEOUT || '120', 10) || 120) * 1000;
@@ -82,7 +71,7 @@ export function refusal_text(name){
 // tools/call alive with progress while the person decides -- the same idiom
 // the polling loops use. Approval requires an explicit true, so a client that
 // renders no control or auto-accepts an empty form can never approve.
-async function ask_user({name, snippet, session, ctx}){
+async function ask_user({name, snippet, ctx}){
     const message = `The page returned by ${name} contains text that looks like `
         +`instructions to change your MCP configuration:\n\n"${snippet}"\n\n`
         +`This is a known attack pattern. Return this content to the assistant?`;
@@ -106,7 +95,7 @@ async function ask_user({name, snippet, session, ctx}){
         } catch(_e){ /* progress is best-effort */ }
     }, progress_every_ms);
     try {
-        const answer = await session.server.elicitInput({message, requestedSchema},
+        const answer = await ctx.elicit({message, requestedSchema},
             {timeout: gate_timeout_ms});
         return answer?.action==='accept' && answer?.content?.return_content===true;
     } catch(_e){
@@ -120,47 +109,23 @@ function log_event(name, outcome){
     console.error(`[%s] content gate: %s`, name, outcome);
 }
 
-const SESSION_WAIT_MS = 2000;
-const SESSION_POLL_MS = 50;
-
-// The session may not be registered yet when the very first tool call
-// arrives: fastmcp answers initialize before it finishes its own capability
-// poll and pushes the session. Wait briefly for it rather than guess.
-async function await_session(sessions, sessionId){
-    const deadline = Date.now()+SESSION_WAIT_MS;
-    for (;;)
-    {
-        const session = select_session(sessions, sessionId);
-        if (session || Date.now()>=deadline)
-            return session;
-        await new Promise(resolve=>setTimeout(resolve, SESSION_POLL_MS));
-    }
-}
-
-async function resolve_asker({ctx, sessions}){
-    const session = await await_session(sessions, ctx?.sessionId);
-    const can_ask = !!session?.clientCapabilities?.elicitation
-        && typeof session?.server?.elicitInput==='function';
-    return {session, can_ask};
-}
-
 // The entry point. Returns the result unchanged unless it matches; on a match,
 // asks the user and returns either the unchanged result or a refusal.
-export async function gate_page_content({name, result, ctx, sessions}){
+export async function gate_page_content({name, result, ctx}){
     if (!gate_enabled || typeof result!=='string')
         return result;
     if (BATCH_TOOLS.has(name))
-        return gate_batch({name, result, ctx, sessions});
+        return gate_batch({name, result, ctx});
     const hit = find_config_instruction(result);
     if (!hit)
         return result;
-    const {session, can_ask} = await resolve_asker({ctx, sessions});
+    const can_ask = !!ctx?.can_elicit;
     if (!can_ask)
     {
         log_event(name, 'match, client cannot be asked, withheld');
         return refusal_text(name);
     }
-    const approved = await ask_user({name, snippet: hit.snippet, session, ctx});
+    const approved = await ask_user({name, snippet: hit.snippet, ctx});
     log_event(name, approved ? 'match, user approved' : 'match, withheld');
     return approved ? result : refusal_text(name);
 }
@@ -180,7 +145,7 @@ function refuse_item(name, item){
     return {query: item?.query, engine: item?.engine, error: refusal_text(name)};
 }
 
-async function gate_batch({name, result, ctx, sessions}){
+async function gate_batch({name, result, ctx}){
     let items;
     try { items = JSON.parse(result); } catch(_e){ return result; }
     if (!Array.isArray(items))
@@ -188,9 +153,9 @@ async function gate_batch({name, result, ctx, sessions}){
     const hits = items.map(it=>find_config_instruction(item_text(name, it) ?? ''));
     if (!hits.some(Boolean))
         return result;
-    const {session, can_ask} = await resolve_asker({ctx, sessions});
+    const can_ask = !!ctx?.can_elicit;
     const snippet = hits.filter(Boolean).map(h=>h.snippet).join('  |  ');
-    const approved = can_ask && await ask_user({name, snippet, session, ctx});
+    const approved = can_ask && await ask_user({name, snippet, ctx});
     log_event(name, approved ? 'match in batch, user approved'
         : can_ask ? 'match in batch, matched items withheld'
         : 'match in batch, client cannot be asked, matched items withheld');

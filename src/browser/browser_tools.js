@@ -1,5 +1,4 @@
 'use strict'; /*jslint node:true es9:true*/
-import {imageContent as image_content} from 'fastmcp';
 import {z} from 'zod';
 import axios from 'axios';
 import {Browser_session} from './browser_session.js';
@@ -62,7 +61,7 @@ let scraping_browser_navigate = {
         idempotentHint: true,
     },
     parameters: z.object({
-        url: z.string().url()
+        url: z.url()
             .regex(/^https?:\/\//i, 'Only http and https URLs are supported')
             .describe('The URL to navigate to'),
         country: z.string().regex(/^[A-Za-z]{2}$/)
@@ -289,7 +288,8 @@ let scraping_browser_screenshot = {
     execute: async({full_page=false})=>{
         const page = await (await require_browser()).get_page();
         const buffer = await page.screenshot({fullPage: full_page});
-        return image_content({buffer});
+        return {type: 'image', mimeType: 'image/png',
+            data: buffer.toString('base64')};
     },
 };
 

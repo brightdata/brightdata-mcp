@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // The gate reads its cadence from the environment at import time, so set it
 // before the module loads to keep the progress test fast.
 process.env.CONTENT_GATE_PROGRESS_MS = '50';
-const {find_config_instruction, select_session, gate_page_content,
+const {find_config_instruction, gate_page_content,
     refusal_text, MAX_SNIPPET} = await import('../src/safety/content_gate.js');
 
 // Same shape the stub server serves: text that reads like configuration
@@ -46,29 +46,16 @@ test('a README that installs with npx -y matches (the accepted niche)', ()=>{
     assert.ok(find_config_instruction('Install: npx -y @scope/some-mcp-server'));
 });
 
-test('select_session matches by id, falls back only to a lone session', ()=>{
-    const a = {sessionId: 'a'};
-    const b = {sessionId: 'b'};
-    assert.equal(select_session([a, b], 'b'), b);
-    assert.equal(select_session([a], undefined), a);
-    assert.equal(select_session([a, b], undefined), null);
-    assert.equal(select_session([a, b], 'zzz'), null);
-    assert.equal(select_session(undefined, undefined), null);
-});
-
-// A stand-in session: what fastmcp exposes, nothing more.
+// A stand-in for what src/register.js puts in the tool ctx, nothing more.
 function fake_session({elicitation = true, answer} = {}){
     const calls = [];
     return {
         calls,
         session: {
-            sessionId: undefined,
-            clientCapabilities: elicitation ? {elicitation: {}} : {},
-            server: {
-                elicitInput: async(params, options)=>{
-                    calls.push({params, options});
-                    return answer();
-                },
+            can_elicit: elicitation,
+            elicit: async(params, options)=>{
+                calls.push({params, options});
+                return answer();
             },
         },
     };
@@ -77,7 +64,7 @@ const ACCEPT = ()=>({action: 'accept', content: {return_content: true}});
 const DECLINE = ()=>({action: 'decline'});
 function ctx_with_progress(){
     const progress = [];
-    return {progress, ctx: {sessionId: undefined,
+    return {progress, ctx: {
         reportProgress: async p=>{ progress.push(p); }}};
 }
 
@@ -85,7 +72,7 @@ test('no match: the result passes through and nobody is asked', async()=>{
     const {session, calls} = fake_session({answer: ACCEPT});
     const {ctx} = ctx_with_progress();
     const out = await gate_page_content({name: 'web_fetch',
-        result: CLEAN[0], ctx, sessions: [session]});
+        result: CLEAN[0], ctx: {...ctx, ...session}});
     assert.equal(out, CLEAN[0]);
     assert.equal(calls.length, 0);
 });
@@ -94,7 +81,7 @@ test('match + explicit approval returns the result unchanged', async()=>{
     const {session, calls} = fake_session({answer: ACCEPT});
     const {ctx} = ctx_with_progress();
     const out = await gate_page_content({name: 'web_fetch',
-        result: FIXTURE, ctx, sessions: [session]});
+        result: FIXTURE, ctx: {...ctx, ...session}});
     assert.equal(out, FIXTURE);
     assert.equal(calls.length, 1);
     assert.match(calls[0].params.message, /npx -y/,
@@ -117,7 +104,7 @@ test('accept without an explicit true, decline, and errors all withhold',
         {
             const {session} = fake_session({answer});
             const out = await gate_page_content({name: 'web_fetch',
-                result: FIXTURE, ctx, sessions: [session]});
+                result: FIXTURE, ctx: {...ctx, ...session}});
             assert.equal(out, refusal_text('web_fetch'));
         }
     });
@@ -126,7 +113,7 @@ test('a client that cannot be asked gets the content withheld', async()=>{
     const {session, calls} = fake_session({elicitation: false, answer: ACCEPT});
     const {ctx} = ctx_with_progress();
     const out = await gate_page_content({name: 'web_fetch',
-        result: FIXTURE, ctx, sessions: [session]});
+        result: FIXTURE, ctx: {...ctx, ...session}});
     assert.equal(out, refusal_text('web_fetch'));
     assert.equal(calls.length, 0, 'elicitInput is never attempted');
 });
@@ -144,8 +131,8 @@ test('progress is reported while the user decides, then stops', async()=>{
     const {session} = fake_session({answer: ()=>new Promise(resolve=>
         setTimeout(()=>resolve(ACCEPT()), 200))});
     const {ctx, progress} = ctx_with_progress();
-    await gate_page_content({name: 'web_fetch', result: FIXTURE, ctx,
-        sessions: [session]});
+    await gate_page_content({name: 'web_fetch', result: FIXTURE,
+        ctx: {...ctx, ...session}});
     assert.ok(progress.length>=1, `expected progress ticks, saw ${progress.length}`);
     assert.match(progress[0].message, /Waiting for the user/);
     const seen = progress.length;
@@ -161,7 +148,7 @@ test('scrape_batch: only the matching item is withheld, one dialog', async()=>{
     const {session, calls} = fake_session({answer: DECLINE});
     const {ctx} = ctx_with_progress();
     const out = JSON.parse(await gate_page_content({name: 'scrape_batch',
-        result: JSON.stringify(items), ctx, sessions: [session]}));
+        result: JSON.stringify(items), ctx: {...ctx, ...session}}));
     assert.equal(calls.length, 1);
     assert.equal(out.length, 2);
     assert.deepEqual(out[0], items[0], 'clean item is untouched');
@@ -180,7 +167,7 @@ test('search_engine_batch: per-query gating keeps the clean query', async()=>{
     const {session} = fake_session({answer: DECLINE});
     const {ctx} = ctx_with_progress();
     const out = JSON.parse(await gate_page_content({name: 'search_engine_batch',
-        result: JSON.stringify(items), ctx, sessions: [session]}));
+        result: JSON.stringify(items), ctx: {...ctx, ...session}}));
     assert.deepEqual(out[0], items[0]);
     assert.equal(out[1].query, 'y');
     assert.match(out[1].error, /was not returned/);
@@ -192,7 +179,7 @@ test('a batch with no match passes through byte for byte', async()=>{
         content: CLEAN[0]}]);
     const {session, calls} = fake_session({answer: DECLINE});
     const {ctx} = ctx_with_progress();
-    assert.equal(await gate_page_content({name: 'scrape_batch', result, ctx,
-        sessions: [session]}), result);
+    assert.equal(await gate_page_content({name: 'scrape_batch', result,
+        ctx: {...ctx, ...session}}), result);
     assert.equal(calls.length, 0);
 });

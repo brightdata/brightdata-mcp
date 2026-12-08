@@ -1,7 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
-import {UserError} from 'fastmcp';
 import {z} from 'zod';
-import {tool_error} from '../errors.js';
+import {UserError, tool_error} from '../errors.js';
 
 export const search_batch_s = 55;
 
@@ -43,10 +42,10 @@ const unknown_keys_error = keys=>{
         : tool_error(ARG_RULES.unknown, details, {keys: keys.join(', ')});
 };
 
-const error_map = (issue, ctx)=>({message: issue.code=='unrecognized_keys'
-    ? unknown_keys_error(issue.keys) : ctx.defaultError});
+const error_map = issue=>issue.code=='unrecognized_keys'
+    ? unknown_keys_error(issue.keys) : undefined;
 
-export const search_schema = z.object({
+export const search_schema = z.strictObject({
     query: z.string().min(1),
     engine: z.enum(['bing', 'google']).optional().default('bing'),
     country: z.string().length(2).optional()
@@ -57,7 +56,7 @@ export const search_schema = z.object({
     time_range: z.enum(['hour', 'day', 'week', 'month', 'year', 'any'])
         .optional().default('any')
         .describe('Bing supports only day, week, year and any'),
-}, {errorMap: error_map}).strict().superRefine((args, ctx)=>{
+}, {error: error_map}).superRefine((args, ctx)=>{
     if (args.engine=='bing' && args.time_range!='any'
         && !bing_filters[args.time_range])
     {

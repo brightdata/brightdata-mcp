@@ -34,7 +34,7 @@ const leaf_schema = z.object({
         +FILTER_OPERATORS.join(', ')),
     value: leaf_value_schema.optional()
         .describe('Value to compare against. Omit for is_null / is_not_null.'),
-});
+}).meta({id: 'filter_leaf'});
 
 function build_node_schema(depth){
     if (depth<=1)

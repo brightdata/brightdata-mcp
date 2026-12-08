@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict'; /*jslint node:true es9:true*/
-import {FastMCP, UserError} from 'fastmcp';
+import {McpServer} from '@modelcontextprotocol/server';
+import {serveStdio} from '@modelcontextprotocol/server/stdio';
 import {z} from 'zod';
 import axios from 'axios';
 import {tools as browser_tools} from './src/browser/browser_tools.js';
@@ -20,7 +21,8 @@ import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
 import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
     batch_pages, batch_cancel_s, ascii_url, with_url, SNAPSHOT_RULES,
     snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './src/fetch/fetch_api.js';
-import {api_error, describe, read_error} from './src/errors.js';
+import {UserError, api_error, describe, read_error} from './src/errors.js';
+import {register} from './src/register.js';
 import {search_schema, search_request, parse_search_response, search_batch,
     search_batch_s, SEARCH_RULES} from './src/search/search_utils.js';
 import {dataset_id_schema, filter_schema, metadata_to_fields, FILTER_OPERATORS,
@@ -198,19 +200,15 @@ const instructions = 'Bright Data tools fetch live web data. For a known '
     +'still running, poll get_scraper_progress, then call '
     +'get_scraper_results.';
 
-let server = new FastMCP({
-    name: 'Bright Data',
-    version: package_json.version,
-    instructions,
-});
 let debug_stats = {tool_calls: {}, session_calls: 0, call_timestamps: []};
 
 const tool_names = new Set();
+const tools = [];
 const addTool = (tool) => {
     tool_names.add(tool.name);
     if (allowed_tools.size>0 && !allowed_tools.has(tool.name))
         return;
-    server.addTool(tool);
+    tools.push(tool);
 };
 
 addTool({
@@ -358,7 +356,7 @@ addTool({
         openWorldHint: true,
         idempotentHint: true,
     },
-    parameters: z.object({url: z.string().url(), format: format_param,
+    parameters: z.object({url: z.url(), format: format_param,
         country: country_param,
         snapshot_id: z.string().optional()
             .describe('From next in a cut result'),
@@ -424,7 +422,7 @@ addTool({
         idempotentHint: true,
     },
     parameters: z.object({
-        urls: z.array(z.string().url()).min(1).max(5),
+        urls: z.array(z.url()).min(1).max(5),
         format: format_param,
         country: country_param,
     }),
@@ -606,7 +604,7 @@ for (let {dataset_id, id, description, inputs, defaults = {},
     let parameters = {};
     for (let input of inputs)
     {
-        let param_schema = input=='url' ? z.string().url() : z.string();
+        let param_schema = input=='url' ? z.url() : z.string();
         parameters[input] = defaults[input] !== undefined ?
             param_schema.default(defaults[input]) : param_schema;
     }
@@ -709,14 +707,15 @@ for (const name of custom_tools)
 
 console.error('Starting server...');
 
-server.on('connect', (event)=>{
-    const session = event.session;
-    const clientInfo = session.server?.getClientVersion?.();
-    if (clientInfo) 
-        global.mcpClientInfo = clientInfo;
+serveStdio(()=>{
+    const server = new McpServer({name: 'Bright Data',
+        version: package_json.version}, {instructions,
+        capabilities: {tools: {}}});
+    for (const tool of tools)
+        register(server, tool);
+    return server;
 });
 
-server.start({transportType: 'stdio'});
 function error_text(e, rules, vars){
     if (e instanceof UserError)
         return safe_error(e, api_token);
@@ -741,7 +740,7 @@ const hide_typed = (k, v)=>k=='text' || k=='value' ? '[redacted]' : v;
 
 function tool_fn(name, fn, rules = []){
     return async(data, ctx)=>{
-        const clientInfo = global.mcpClientInfo;
+        const clientInfo = ctx.client_info;
         const clientName = clientInfo?.name || 'unknown-client';
         console.error(`[%s] executing (client=%s) %s`, name, clientName,
             JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
@@ -760,7 +759,7 @@ function tool_fn(name, fn, rules = []){
             if (page_content_tools.has(name))
             {
                 result = await gate_page_content({name, result,
-                    ctx: extended_ctx, sessions: server.sessions});
+                    ctx: extended_ctx});
                 // a refusal is the server speaking to the agent, not page
                 // content, so it must not be wrapped as untrusted
                 if (result===refusal_text(name))

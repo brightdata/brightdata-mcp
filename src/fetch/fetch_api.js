@@ -1,6 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
-import {UserError} from 'fastmcp';
-import {api_error, describe, read_error, read_record} from '../errors.js';
+import {UserError, api_error, describe, read_error, read_record}
+    from '../errors.js';
 
 export const fetch_dataset_id = 'gd_m6gjtfmeh43we6cqc';
 export const fetch_formats = {markdown: 'markdown', text: 'html2text',

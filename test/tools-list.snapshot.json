@@ -12,17 +12,16 @@
                     "description": "The question to ask. Max 20480 chars."
                 },
                 "dialog_id": {
+                    "description": "Optional 24-char dialog_id from a previous call to continue the same thread.",
                     "type": "string",
                     "minLength": 24,
-                    "maxLength": 24,
-                    "description": "Optional 24-char dialog_id from a previous call to continue the same thread."
+                    "maxLength": 24
                 }
             },
             "required": [
                 "question"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Ask Bright Data Assistant",
@@ -54,22 +53,27 @@
                         },
                         {
                             "type": "object",
+                            "propertyNames": {
+                                "type": "string"
+                            },
                             "additionalProperties": {}
                         }
                     ],
                     "description": "instant and smart: plain text, 1-200 characters, for example \"fintech startups in Berlin\". ludicrous: a JSON object.\nOperators: {\"and\": [..]}, {\"or\": [..]}, {\"not\": cond}, {\"equals\": {field: value}}, {\"in\": {field: [values]}}, {\"range\": {field: {\">=\": n, \"<=\": n}}}, {\"text\": {field: \"words\"}} or {\"text\": {field: {\"value\": \"words\", \"mode\": \"all\"}}}.\nText modes: top-bm25 (default, ranked partial match), all (every word must match), all-or-top-bm25 (all words first, then partial matches). No phrase match.\nExample: {\"and\": [{\"text\": {\"industry\": \"software\"}}, {\"in\": {\"headquarters_country_code\": [\"US\", \"GB\"]}}]}\nCompany fields. text: name industry about slogan specialties headquarters_location. equals/in: headquarters_country_code funding_stage. equals: headquarters_city organization_type. in: offices_country_codes offices_cities. range: employees_in_linkedin company_size_from company_size_to funding_raised linkedin_followers. range/equals: founded_year.\nfunding_stage values: pre-seed seed angel series-a series-b series-c series-d series-e series-unknown grant debt convertible-note crowdfunding non-equity-assistance corporate-round private-equity undisclosed.\nPeople fields. text: name current_title about location current_company_name current_company_industry past_job_titles past_company_names certification_names education_schools education_details all_text role company skill. equals/in: city country_code linkedin_person_id. range: current_tenure_months followers. range/equals/in: experience_years.\nEach field list belongs to one category."
                 },
                 "mode": {
+                    "default": "instant",
+                    "description": "How the query runs. Default instant.\ninstant: query is plain text. An AI planner turns it into filters and ranks the matches. Use it for most questions.\nsmart: as instant, then an AI reranks the best 50 matches for fit to the question. Slower and costs more. Use it when the order matters, for example \"the best fit\" or \"the most relevant\".\nludicrous: query is a JSON object (see query). Exact filters, no AI, fastest. Use it when you know the fields and values, when instant gives wrong matches, or to page past 100 matches.",
                     "type": "string",
                     "enum": [
                         "instant",
                         "smart",
                         "ludicrous"
-                    ],
-                    "default": "instant",
-                    "description": "How the query runs. Default instant.\ninstant: query is plain text. An AI planner turns it into filters and ranks the matches. Use it for most questions.\nsmart: as instant, then an AI reranks the best 50 matches for fit to the question. Slower and costs more. Use it when the order matters, for example \"the best fit\" or \"the most relevant\".\nludicrous: query is a JSON object (see query). Exact filters, no AI, fastest. Use it when you know the fields and values, when instant gives wrong matches, or to page past 100 matches."
+                    ]
                 },
                 "view": {
+                    "default": "summary",
+                    "description": "Which fields each record returns. Default summary.\nsummary: the main fields.\n  company: company_id url name slogan about industry specialties organization_type company_size_from company_size_to founded_year headquarters_location headquarters_country_code offices_cities linkedin_followers employees_in_linkedin funding_stage funding_raised domain website logo scraped_at.\n  people: name url current_title current_company_name current_tenure_months about past_job_titles location city country_code experience_years followers connections.\nfull: all fields, the summary fields plus others, for example the fields below. Records are large: use limit 5 or less.\n  company: headquarters_city offices_country_codes offices_addresses directions_urls alumni_count alumni_information linkedin_follower_to_employee_ratio investor_names crunchbase_id image linkedin_id.\n  people: first_name recommendations_count recommendations influencer patent_count past_company_names education_schools education_details certification_names languages current_company_industry current_company_specialties current_company_description current_company_slogan current_company_headquarters current_company_country_code current_company_size_from current_company_size_to current_company_funding_stage current_company_funding_raised avatar linkedin_num_id linkedin_person_id.\n{\"fields\": [..]}: only the named fields, any of the summary or full fields of the category. The smallest result. Example for people: {\"fields\": [\"name\", \"url\", \"current_title\", \"current_company_name\"]}.",
                     "anyOf": [
                         {
                             "type": "string",
@@ -82,11 +86,11 @@
                             "type": "object",
                             "properties": {
                                 "fields": {
+                                    "minItems": 1,
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    },
-                                    "minItems": 1
+                                    }
                                 }
                             },
                             "required": [
@@ -94,30 +98,28 @@
                             ],
                             "additionalProperties": false
                         }
-                    ],
-                    "default": "summary",
-                    "description": "Which fields each record returns. Default summary.\nsummary: the main fields.\n  company: company_id url name slogan about industry specialties organization_type company_size_from company_size_to founded_year headquarters_location headquarters_country_code offices_cities linkedin_followers employees_in_linkedin funding_stage funding_raised domain website logo scraped_at.\n  people: name url current_title current_company_name current_tenure_months about past_job_titles location city country_code experience_years followers connections.\nfull: all fields, the summary fields plus others, for example the fields below. Records are large: use limit 5 or less.\n  company: headquarters_city offices_country_codes offices_addresses directions_urls alumni_count alumni_information linkedin_follower_to_employee_ratio investor_names crunchbase_id image linkedin_id.\n  people: first_name recommendations_count recommendations influencer patent_count past_company_names education_schools education_details certification_names languages current_company_industry current_company_specialties current_company_description current_company_slogan current_company_headquarters current_company_country_code current_company_size_from current_company_size_to current_company_funding_stage current_company_funding_raised avatar linkedin_num_id linkedin_person_id.\n{\"fields\": [..]}: only the named fields, any of the summary or full fields of the category. The smallest result. Example for people: {\"fields\": [\"name\", \"url\", \"current_title\", \"current_company_name\"]}."
+                    ]
                 },
                 "offset": {
+                    "default": 0,
+                    "description": "Records to skip, default 0. For the next page, add limit to offset. instant and smart: offset+limit 100 or less. ludicrous: offset 1000 or less.",
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 1000,
-                    "default": 0,
-                    "description": "Records to skip, default 0. For the next page, add limit to offset. instant and smart: offset+limit 100 or less. ludicrous: offset 1000 or less."
+                    "maximum": 1000
                 },
                 "limit": {
+                    "description": "Records per call, 1-10. Default 10, or 5 with view full. With view full: 5 or less.",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 10,
-                    "description": "Records per call, 1-10. Default 10, or 5 with view full. With view full: 5 or less."
+                    "maximum": 10
                 }
             },
             "required": [
                 "category",
                 "query"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false
         },
         "annotations": {
             "title": "Business Search",
@@ -140,8 +142,7 @@
             "required": [
                 "prompt"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Chatgpt Ai Insights",
@@ -162,25 +163,24 @@
                     "description": "snapshot_id from query_dataset"
                 },
                 "fields": {
+                    "description": "Only keep these fields of each record. Default: those given to query_dataset.",
                     "type": "array",
                     "items": {
                         "type": "string"
-                    },
-                    "description": "Only keep these fields of each record. Default: those given to query_dataset."
+                    }
                 },
                 "wait_seconds": {
+                    "default": 25,
+                    "description": "Seconds to wait for the job.",
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 45,
-                    "default": 25,
-                    "description": "Seconds to wait for the job."
+                    "maximum": 45
                 }
             },
             "required": [
                 "snapshot_id"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Collect Dataset Records",
@@ -209,8 +209,7 @@
                 "dataset_id",
                 "method"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Get Scraper Details",
@@ -234,8 +233,7 @@
             "required": [
                 "snapshot_id"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Get Scraper Progress",
@@ -259,8 +257,7 @@
             "required": [
                 "snapshot_id"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Get Scraper Results",
@@ -284,8 +281,7 @@
             "required": [
                 "dataset_id"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "List Dataset Fields",
@@ -302,12 +298,11 @@
             "type": "object",
             "properties": {
                 "search": {
-                    "type": "string",
-                    "description": "Words that must all appear in the dataset name or id, e.g. \"amazon reviews\"."
+                    "description": "Words that must all appear in the dataset name or id, e.g. \"amazon reviews\".",
+                    "type": "string"
                 }
             },
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "List Marketplace Datasets",
@@ -340,6 +335,7 @@
                                     ]
                                 },
                                 "filters": {
+                                    "minItems": 1,
                                     "type": "array",
                                     "items": {
                                         "anyOf": [
@@ -354,6 +350,7 @@
                                                         ]
                                                     },
                                                     "filters": {
+                                                        "minItems": 1,
                                                         "type": "array",
                                                         "items": {
                                                             "anyOf": [
@@ -368,88 +365,44 @@
                                                                             ]
                                                                         },
                                                                         "filters": {
+                                                                            "minItems": 1,
                                                                             "type": "array",
                                                                             "items": {
-                                                                                "type": "object",
-                                                                                "properties": {
-                                                                                    "name": {
-                                                                                        "type": "string",
-                                                                                        "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
-                                                                                    },
-                                                                                    "operator": {
-                                                                                        "type": "string",
-                                                                                        "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
-                                                                                    },
-                                                                                    "value": {
-                                                                                        "anyOf": [
-                                                                                            {
-                                                                                                "type": "string"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "number"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "boolean"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "array",
-                                                                                                "items": {
-                                                                                                    "type": [
-                                                                                                        "string",
-                                                                                                        "number",
-                                                                                                        "boolean"
-                                                                                                    ]
-                                                                                                }
-                                                                                            }
-                                                                                        ],
-                                                                                        "description": "Value to compare against. Omit for is_null / is_not_null."
-                                                                                    }
-                                                                                },
-                                                                                "required": [
-                                                                                    "name",
-                                                                                    "operator"
-                                                                                ],
-                                                                                "additionalProperties": false
-                                                                            },
-                                                                            "minItems": 1
+                                                                                "$ref": "#/$defs/filter_leaf"
+                                                                            }
                                                                         }
                                                                     },
                                                                     "required": [
                                                                         "operator",
                                                                         "filters"
-                                                                    ],
-                                                                    "additionalProperties": false
+                                                                    ]
                                                                 },
                                                                 {
-                                                                    "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                                    "$ref": "#/$defs/filter_leaf"
                                                                 }
                                                             ]
-                                                        },
-                                                        "minItems": 1
+                                                        }
                                                     }
                                                 },
                                                 "required": [
                                                     "operator",
                                                     "filters"
-                                                ],
-                                                "additionalProperties": false
+                                                ]
                                             },
                                             {
-                                                "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                "$ref": "#/$defs/filter_leaf"
                                             }
                                         ]
-                                    },
-                                    "minItems": 1
+                                    }
                                 }
                             },
                             "required": [
                                 "operator",
                                 "filters"
-                            ],
-                            "additionalProperties": false
+                            ]
                         },
                         {
-                            "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                            "$ref": "#/$defs/filter_leaf"
                         }
                     ],
                     "description": "Filter tree describing which records to match. Required, cannot be empty."
@@ -461,11 +414,11 @@
                     "description": "Maximum records to return. Each record is billed and can be large, so 5-10 is usually right."
                 },
                 "fields": {
+                    "description": "Only keep these fields of each record (names from list_dataset_fields). Strongly recommended: records can have 100+ fields.",
                     "type": "array",
                     "items": {
                         "type": "string"
-                    },
-                    "description": "Only keep these fields of each record (names from list_dataset_fields). Strongly recommended: records can have 100+ fields."
+                    }
                 }
             },
             "required": [
@@ -473,8 +426,50 @@
                 "filter",
                 "records_limit"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$defs": {
+                "filter_leaf": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
+                        },
+                        "value": {
+                            "description": "Value to compare against. Omit for is_null / is_not_null.",
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "operator"
+                    ]
+                }
+            }
         },
         "annotations": {
             "title": "Query Dataset",
@@ -490,8 +485,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Refresh Scrapers",
@@ -516,19 +510,22 @@
                     "description": "One of the scraper collection_methods, exactly as listed (some names are misspelled on purpose)"
                 },
                 "input": {
+                    "minItems": 1,
                     "type": "array",
                     "items": {
                         "type": "object",
+                        "propertyNames": {
+                            "type": "string"
+                        },
                         "additionalProperties": {}
-                    },
-                    "minItems": 1
+                    }
                 },
                 "limit_per_input": {
+                    "default": 10,
+                    "description": "discover_by_* only",
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 1000,
-                    "default": 10,
-                    "description": "discover_by_* only"
+                    "maximum": 1000
                 }
             },
             "required": [
@@ -536,8 +533,7 @@
                 "method",
                 "input"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Run Scraper",
@@ -554,35 +550,34 @@
             "type": "object",
             "properties": {
                 "urls": {
+                    "minItems": 1,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                         "type": "string",
                         "format": "uri"
-                    },
-                    "minItems": 1,
-                    "maxItems": 5
+                    }
                 },
                 "format": {
+                    "default": "markdown",
                     "type": "string",
                     "enum": [
                         "markdown",
                         "text",
                         "html",
                         "ld_json"
-                    ],
-                    "default": "markdown"
+                    ]
                 },
                 "country": {
+                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\"",
                     "type": "string",
-                    "pattern": "^[A-Za-z]{2}$",
-                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\""
+                    "pattern": "^[A-Za-z]{2}$"
                 }
             },
             "required": [
                 "urls"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Scrape Batch",
@@ -607,16 +602,15 @@
                     "description": "Description of the element being clicked for context"
                 },
                 "force": {
-                    "type": "boolean",
-                    "description": "Skip the checks that the element is stable, enabled and not covered by another element. The click is still sent at the element's position, so an element covering it receives the click. Default false"
+                    "description": "Skip the checks that the element is stable, enabled and not covered by another element. The click is still sent at the element's position, so an element covering it receives the click. Default false",
+                    "type": "boolean"
                 }
             },
             "required": [
                 "ref",
                 "element"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Click Element",
@@ -666,8 +660,7 @@
                             "type",
                             "ref",
                             "value"
-                        ],
-                        "additionalProperties": false
+                        ]
                     },
                     "description": "Fields to fill in"
                 }
@@ -675,8 +668,7 @@
             "required": [
                 "fields"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Fill Form",
@@ -693,12 +685,11 @@
             "type": "object",
             "properties": {
                 "full_page": {
-                    "type": "boolean",
-                    "description": "Whether to get the full page HTML including head and script tags\nAvoid this if you only need the extra HTML, since it can be quite large"
+                    "description": "Whether to get the full page HTML including head and script tags\nAvoid this if you only need the extra HTML, since it can be quite large",
+                    "type": "boolean"
                 }
             },
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Get HTML",
@@ -714,8 +705,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Get Text",
@@ -731,8 +721,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Go Back",
@@ -748,8 +737,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Go Forward",
@@ -778,8 +766,7 @@
                 "ref",
                 "element"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Hover Element",
@@ -797,21 +784,19 @@
             "properties": {
                 "url": {
                     "type": "string",
-                    "format": "uri",
                     "pattern": "^https?:\\/\\/",
                     "description": "The URL to navigate to"
                 },
                 "country": {
+                    "description": "Optional 2-letter ISO country code to route the browser session (e.g., \"US\", \"GB\")",
                     "type": "string",
-                    "pattern": "^[A-Za-z]{2}$",
-                    "description": "Optional 2-letter ISO country code to route the browser session (e.g., \"US\", \"GB\")"
+                    "pattern": "^[A-Za-z]{2}$"
                 }
             },
             "required": [
                 "url"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Navigate",
@@ -827,8 +812,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Network Requests",
@@ -845,12 +829,11 @@
             "type": "object",
             "properties": {
                 "full_page": {
-                    "type": "boolean",
-                    "description": "Whether to screenshot the full page (default: false)\nYou should avoid fullscreen if it's not important, since the images can be quite large"
+                    "description": "Whether to screenshot the full page (default: false)\nYou should avoid fullscreen if it's not important, since the images can be quite large",
+                    "type": "boolean"
                 }
             },
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Screenshot",
@@ -866,8 +849,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Scroll",
@@ -896,8 +878,7 @@
                 "ref",
                 "element"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Scroll to Element",
@@ -914,12 +895,11 @@
             "type": "object",
             "properties": {
                 "filtered": {
-                    "type": "boolean",
-                    "description": "List only buttons, links and fields (default: false). Saves tokens. Use true for sensitive actions (payments, account changes) so page text cannot pose as an element."
+                    "description": "List only buttons, links and fields (default: false). Saves tokens. Use true for sensitive actions (payments, account changes) so page text cannot pose as an element.",
+                    "type": "boolean"
                 }
             },
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Snapshot",
@@ -948,8 +928,8 @@
                     "description": "Text to type"
                 },
                 "submit": {
-                    "type": "boolean",
-                    "description": "Whether to submit the form after typing (press Enter)"
+                    "description": "Whether to submit the form after typing (press Enter)",
+                    "type": "boolean"
                 }
             },
             "required": [
@@ -957,8 +937,7 @@
                 "element",
                 "text"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Type Text",
@@ -983,16 +962,15 @@
                     "description": "Description of the element being waited for"
                 },
                 "timeout": {
-                    "type": "number",
-                    "description": "Maximum time to wait in milliseconds (default: 30000)"
+                    "description": "Maximum time to wait in milliseconds (default: 30000)",
+                    "type": "number"
                 }
             },
             "required": [
                 "ref",
                 "element"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Browser Wait for Element",
@@ -1029,6 +1007,7 @@
                                     ]
                                 },
                                 "filters": {
+                                    "minItems": 1,
                                     "type": "array",
                                     "items": {
                                         "anyOf": [
@@ -1043,6 +1022,7 @@
                                                         ]
                                                     },
                                                     "filters": {
+                                                        "minItems": 1,
                                                         "type": "array",
                                                         "items": {
                                                             "anyOf": [
@@ -1057,100 +1037,57 @@
                                                                             ]
                                                                         },
                                                                         "filters": {
+                                                                            "minItems": 1,
                                                                             "type": "array",
                                                                             "items": {
-                                                                                "type": "object",
-                                                                                "properties": {
-                                                                                    "name": {
-                                                                                        "type": "string",
-                                                                                        "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
-                                                                                    },
-                                                                                    "operator": {
-                                                                                        "type": "string",
-                                                                                        "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
-                                                                                    },
-                                                                                    "value": {
-                                                                                        "anyOf": [
-                                                                                            {
-                                                                                                "type": "string"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "number"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "boolean"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "array",
-                                                                                                "items": {
-                                                                                                    "type": [
-                                                                                                        "string",
-                                                                                                        "number",
-                                                                                                        "boolean"
-                                                                                                    ]
-                                                                                                }
-                                                                                            }
-                                                                                        ],
-                                                                                        "description": "Value to compare against. Omit for is_null / is_not_null."
-                                                                                    }
-                                                                                },
-                                                                                "required": [
-                                                                                    "name",
-                                                                                    "operator"
-                                                                                ],
-                                                                                "additionalProperties": false
-                                                                            },
-                                                                            "minItems": 1
+                                                                                "$ref": "#/$defs/filter_leaf"
+                                                                            }
                                                                         }
                                                                     },
                                                                     "required": [
                                                                         "operator",
                                                                         "filters"
-                                                                    ],
-                                                                    "additionalProperties": false
+                                                                    ]
                                                                 },
                                                                 {
-                                                                    "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                                    "$ref": "#/$defs/filter_leaf"
                                                                 }
                                                             ]
-                                                        },
-                                                        "minItems": 1
+                                                        }
                                                     }
                                                 },
                                                 "required": [
                                                     "operator",
                                                     "filters"
-                                                ],
-                                                "additionalProperties": false
+                                                ]
                                             },
                                             {
-                                                "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                "$ref": "#/$defs/filter_leaf"
                                             }
                                         ]
-                                    },
-                                    "minItems": 1
+                                    }
                                 }
                             },
                             "required": [
                                 "operator",
                                 "filters"
-                            ],
-                            "additionalProperties": false
+                            ]
                         },
                         {
-                            "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                            "$ref": "#/$defs/filter_leaf"
                         }
                     ],
                     "description": "Filter tree describing which records to match. Required, cannot be empty."
                 },
                 "size": {
+                    "default": 10,
+                    "description": "Number of records to return (max 10, default 10)",
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 10,
-                    "default": 10,
-                    "description": "Number of records to return (max 10, default 10)"
+                    "maximum": 10
                 },
                 "sort": {
+                    "description": "Sorting: \"default\", \"random\", or a custom array like [{\"timestamp\":\"asc\"}]. Use \"default\" or custom sort to paginate with search_after.",
                     "anyOf": [
                         {
                             "type": "string",
@@ -1163,6 +1100,9 @@
                             "type": "array",
                             "items": {
                                 "type": "object",
+                                "propertyNames": {
+                                    "type": "string"
+                                },
                                 "additionalProperties": {
                                     "type": "string",
                                     "enum": [
@@ -1172,20 +1112,62 @@
                                 }
                             }
                         }
-                    ],
-                    "description": "Sorting: \"default\", \"random\", or a custom array like [{\"timestamp\":\"asc\"}]. Use \"default\" or custom sort to paginate with search_after."
+                    ]
                 },
                 "search_after": {
+                    "description": "Pagination cursor from a previous response's search_after value.",
                     "type": "array",
-                    "description": "Pagination cursor from a previous response's search_after value."
+                    "items": {}
                 }
             },
             "required": [
                 "dataset_id",
                 "filter"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$defs": {
+                "filter_leaf": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
+                        },
+                        "value": {
+                            "description": "Value to compare against. Omit for is_null / is_not_null.",
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "type": [
+                                            "string",
+                                            "number",
+                                            "boolean"
+                                        ]
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "operator"
+                    ]
+                }
+            }
         },
         "annotations": {
             "title": "Search Dataset",
@@ -1206,26 +1188,29 @@
                     "minLength": 1
                 },
                 "engine": {
+                    "default": "bing",
                     "type": "string",
                     "enum": [
                         "bing",
                         "google"
-                    ],
-                    "default": "bing"
+                    ]
                 },
                 "country": {
+                    "description": "2-letter country code, e.g. \"us\", \"de\"",
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 2,
-                    "description": "2-letter country code, e.g. \"us\", \"de\""
+                    "maxLength": 2
                 },
                 "page": {
+                    "default": 0,
+                    "description": "Results page, starting at 0. The number of results on a page varies.",
                     "type": "integer",
                     "minimum": 0,
-                    "default": 0,
-                    "description": "Results page, starting at 0. The number of results on a page varies."
+                    "maximum": 9007199254740991
                 },
                 "time_range": {
+                    "default": "any",
+                    "description": "Bing supports only day, week, year and any",
                     "type": "string",
                     "enum": [
                         "hour",
@@ -1234,16 +1219,14 @@
                         "month",
                         "year",
                         "any"
-                    ],
-                    "default": "any",
-                    "description": "Bing supports only day, week, year and any"
+                    ]
                 }
             },
             "required": [
                 "query"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false
         },
         "annotations": {
             "title": "Search Engine",
@@ -1260,6 +1243,8 @@
             "type": "object",
             "properties": {
                 "queries": {
+                    "minItems": 1,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -1269,26 +1254,29 @@
                                 "minLength": 1
                             },
                             "engine": {
+                                "default": "bing",
                                 "type": "string",
                                 "enum": [
                                     "bing",
                                     "google"
-                                ],
-                                "default": "bing"
+                                ]
                             },
                             "country": {
+                                "description": "2-letter country code, e.g. \"us\", \"de\"",
                                 "type": "string",
                                 "minLength": 2,
-                                "maxLength": 2,
-                                "description": "2-letter country code, e.g. \"us\", \"de\""
+                                "maxLength": 2
                             },
                             "page": {
+                                "default": 0,
+                                "description": "Results page, starting at 0. The number of results on a page varies.",
                                 "type": "integer",
                                 "minimum": 0,
-                                "default": 0,
-                                "description": "Results page, starting at 0. The number of results on a page varies."
+                                "maximum": 9007199254740991
                             },
                             "time_range": {
+                                "default": "any",
+                                "description": "Bing supports only day, week, year and any",
                                 "type": "string",
                                 "enum": [
                                     "hour",
@@ -1297,25 +1285,20 @@
                                     "month",
                                     "year",
                                     "any"
-                                ],
-                                "default": "any",
-                                "description": "Bing supports only day, week, year and any"
+                                ]
                             }
                         },
                         "required": [
                             "query"
                         ],
                         "additionalProperties": false
-                    },
-                    "minItems": 1,
-                    "maxItems": 5
+                    }
                 }
             },
             "required": [
                 "queries"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Search Engine Batch",
@@ -1335,17 +1318,16 @@
                     "type": "string"
                 },
                 "limit": {
+                    "default": 10,
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 50,
-                    "default": 10
+                    "maximum": 50
                 }
             },
             "required": [
                 "query"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Search Scrapers",
@@ -1361,8 +1343,7 @@
         "inputSchema": {
             "type": "object",
             "properties": {},
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Session Stats",
@@ -1383,36 +1364,36 @@
                     "format": "uri"
                 },
                 "format": {
+                    "default": "markdown",
                     "type": "string",
                     "enum": [
                         "markdown",
                         "text",
                         "html",
                         "ld_json"
-                    ],
-                    "default": "markdown"
+                    ]
                 },
                 "country": {
+                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\"",
                     "type": "string",
-                    "pattern": "^[A-Za-z]{2}$",
-                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\""
+                    "pattern": "^[A-Za-z]{2}$"
                 },
                 "snapshot_id": {
-                    "type": "string",
-                    "description": "From next in a cut result"
+                    "description": "From next in a cut result",
+                    "type": "string"
                 },
                 "start": {
+                    "default": 0,
+                    "description": "Character offset to read from, from next",
                     "type": "integer",
                     "minimum": 0,
-                    "default": 0,
-                    "description": "Character offset to read from, from next"
+                    "maximum": 9007199254740991
                 }
             },
             "required": [
                 "url"
             ],
-            "additionalProperties": false,
-            "$schema": "http://json-schema.org/draft-07/schema#"
+            "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
             "title": "Web Fetch",
