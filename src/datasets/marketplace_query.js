@@ -1,5 +1,5 @@
 'use strict'; /*jslint node:true es9:true*/
-import {read_error} from './errors.js';
+import {read_error} from '../errors.js';
 
 // A filter job can outlast the 60 s most MCP clients wait for one call, so
 // start_query starts it and collect_query waits for it in bounded steps,

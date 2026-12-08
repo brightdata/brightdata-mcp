@@ -11,7 +11,7 @@ import {
     deep_scrub,
     wrap_untrusted,
     untrusted_notice,
-} from '../untrusted_content.js';
+} from '../src/safety/untrusted_content.js';
 
 // ---------------------------------------------------------------------------
 // fresh_nonce

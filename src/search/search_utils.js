@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import {UserError} from 'fastmcp';
 import {z} from 'zod';
-import {tool_error} from './errors.js';
+import {tool_error} from '../errors.js';
 
 export const search_batch_s = 55;
 

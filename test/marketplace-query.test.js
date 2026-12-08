@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {start_query, collect_query, default_trim, MAX_REPLY_CHARS}
-    from '../marketplace_query.js';
+    from '../src/datasets/marketplace_query.js';
 
 const REC = {name: 'Acme', website: 'acme.com', employees: 100};
 const BIG = {name: 'Big', about: 'x'.repeat(MAX_REPLY_CHARS)};

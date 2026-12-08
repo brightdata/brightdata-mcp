@@ -6,8 +6,8 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {Browser_session} from '../browser_session.js';
-import {Aria_snapshot_filter} from '../aria_snapshot_filter.js';
+import {Browser_session} from '../src/browser/browser_session.js';
+import {Aria_snapshot_filter} from '../src/browser/aria_snapshot_filter.js';
 
 // Parse emitted fixture refs, not the attributes used internally by the locator.
 const refs_from = snapshot=>{
@@ -287,7 +287,7 @@ test('filtered snapshot references preserve targets over real CDP', {
     await t.test('independent allocator modules share document identities',
     async()=>{
         await setup('<button id="a">Alpha</button>');
-        const source = new URL('../browser_session.js', import.meta.url);
+        const source = new URL('../src/browser/browser_session.js', import.meta.url);
         source.searchParams.set('reference-test', 'one');
         const {Browser_session: One} = await import(source.href);
         source.searchParams.set('reference-test', 'two');

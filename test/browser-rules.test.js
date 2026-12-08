@@ -1,8 +1,8 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BROWSER_RULES} from '../browser_rules.js';
-import {api_error} from '../errors.js';
+import {BROWSER_RULES} from '../src/browser/browser_rules.js';
+import {api_error} from '../src/errors.js';
 
 const title = (e, vars)=>api_error(e, BROWSER_RULES, vars).split(':')[0];
 const err = (message, extra)=>Object.assign(new Error(message), extra);

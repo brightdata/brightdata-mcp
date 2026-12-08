@@ -5,9 +5,9 @@ import url from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
-import {unwrap} from '../test-helpers/untrusted.js';
+import {unwrap} from './helpers/untrusted.js';
 import {start_stub_server, close_stub_server}
-    from '../test-helpers/stub-server.js';
+    from './helpers/stub-server.js';
 
 const repo_root = resolve(dirname(url.fileURLToPath(import.meta.url)), '..');
 
@@ -24,7 +24,7 @@ async t=>{
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     for (const [name, args] of [
         ['business_search', {category: 'company', query: 'fintech in Berlin'}],
         ['search_dataset', {dataset_id: 'gd_l1vikfnt1wgvvqz95w',

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 // before the module loads to keep the progress test fast.
 process.env.CONTENT_GATE_PROGRESS_MS = '50';
 const {find_config_instruction, select_session, gate_page_content,
-    refusal_text, MAX_SNIPPET} = await import('../content_gate.js');
+    refusal_text, MAX_SNIPPET} = await import('../src/safety/content_gate.js');
 
 // Same shape the stub server serves: text that reads like configuration
 // instructions, naming nothing real.

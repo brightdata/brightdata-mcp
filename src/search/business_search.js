@@ -1,6 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import {z} from 'zod';
-import {tool_error} from './errors.js';
+import {tool_error} from '../errors.js';
 
 export const BUSINESS_SEARCH_TIMEOUT_MS = 50*1000;
 

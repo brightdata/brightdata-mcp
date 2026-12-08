@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {batch_pages, output_fields} from '../fetch_api.js';
+import {batch_pages, output_fields} from '../src/fetch/fetch_api.js';
 
 const timing = {cancel_ms: 40, deadline_ms: 120, poll_ms: 5};
 const urls = ['https://a.example/', 'https://b.example/'];

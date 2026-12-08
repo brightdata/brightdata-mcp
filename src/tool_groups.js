@@ -1,5 +1,5 @@
 'use strict'; /*jslint node:true es9:true*/
-import {scraper_tool_names} from './scraper_tools.js';
+import {scraper_tool_names} from './scrapers/scraper_tools.js';
 
 const base_tools = ['search_engine', 'web_fetch',
     'ask_brightdata_assistant'];

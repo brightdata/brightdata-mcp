@@ -9,7 +9,7 @@ import {DATASET_IDS, DATASET_RULES, filter_schema, FILTER_OPERATORS}
     from './search_dataset_schema.js';
 import {start_query, collect_query} from './marketplace_query.js';
 import {deep_scrub, fresh_nonce, untrusted_marker, untrusted_notice}
-    from './untrusted_content.js';
+    from '../safety/untrusted_content.js';
 
 const API_URL = 'https://api.brightdata.com';
 const TIMEOUT_MS = 30*1000;

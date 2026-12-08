@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {business_search_tool, business_search_schema, BUSINESS_SEARCH_RULES}
-    from '../business_search.js';
-import {api_error} from '../errors.js';
+    from '../src/search/business_search.js';
+import {api_error} from '../src/errors.js';
 
 const text_q = 'US software companies with 50 to 500 employees';
 const tree_q = {and: [{text: {industry: 'software'}},

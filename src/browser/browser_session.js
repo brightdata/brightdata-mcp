@@ -2,7 +2,7 @@
 import * as playwright from 'playwright';
 import {randomBytes} from 'node:crypto';
 import {Aria_snapshot_filter} from './aria_snapshot_filter.js';
-import {redact_url_creds} from './safe_error.js';
+import {redact_url_creds} from '../safe_error.js';
 
 const connect_over_cdp = async endpoint=>{
     try { return await playwright.chromium.connectOverCDP(endpoint); }

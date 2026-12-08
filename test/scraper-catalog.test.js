@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {create_scraper_catalog} from '../scraper_catalog.js';
+import {create_scraper_catalog} from '../src/scrapers/scraper_catalog.js';
 
 const DAY_MS = 24*60*60*1000;
 const scrapers = [

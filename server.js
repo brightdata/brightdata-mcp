@@ -3,29 +3,29 @@
 import {FastMCP, UserError} from 'fastmcp';
 import {z} from 'zod';
 import axios from 'axios';
-import {tools as browser_tools} from './browser_tools.js';
-import {BROWSER_RULES} from './browser_rules.js';
-import {gate_page_content, refusal_text} from './content_gate.js';
-import {wrap_untrusted} from './untrusted_content.js';
-import {redact_url_creds, redact_token, safe_error} from './safe_error.js';
-import {GROUPS, resolve_tool} from './tool_groups.js';
-import {create_scraper_catalog} from './scraper_catalog.js';
-import {create_scraper_run} from './scraper_run.js';
-import {scraper_tools, COLLECTION_RULES} from './scraper_tools.js';
-import {business_search_tool} from './business_search.js';
-import {create_marketplace_catalog} from './marketplace_catalog.js';
-import {marketplace_tools, DATASET_NOT_FOUND} from './marketplace_tools.js';
+import {tools as browser_tools} from './src/browser/browser_tools.js';
+import {BROWSER_RULES} from './src/browser/browser_rules.js';
+import {gate_page_content, refusal_text} from './src/safety/content_gate.js';
+import {wrap_untrusted} from './src/safety/untrusted_content.js';
+import {redact_url_creds, redact_token, safe_error} from './src/safe_error.js';
+import {GROUPS, resolve_tool} from './src/tool_groups.js';
+import {create_scraper_catalog} from './src/scrapers/scraper_catalog.js';
+import {create_scraper_run} from './src/scrapers/scraper_run.js';
+import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
+import {business_search_tool} from './src/search/business_search.js';
+import {create_marketplace_catalog} from './src/datasets/marketplace_catalog.js';
+import {marketplace_tools, DATASET_NOT_FOUND} from './src/datasets/marketplace_tools.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
-    from './sophie_assistant.js';
+    from './src/assistant/sophie_assistant.js';
 import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
     batch_pages, batch_cancel_s, ascii_url, with_url, SNAPSHOT_RULES,
-    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './fetch_api.js';
-import {api_error, describe, read_error} from './errors.js';
+    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './src/fetch/fetch_api.js';
+import {api_error, describe, read_error} from './src/errors.js';
 import {search_schema, search_request, parse_search_response, search_batch,
-    search_batch_s, SEARCH_RULES} from './search_utils.js';
+    search_batch_s, SEARCH_RULES} from './src/search/search_utils.js';
 import {dataset_id_schema, filter_schema, metadata_to_fields, FILTER_OPERATORS,
     DATASET_RULES}
-    from './search_dataset_schema.js';
+    from './src/datasets/search_dataset_schema.js';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
 const package_json = require('./package.json');

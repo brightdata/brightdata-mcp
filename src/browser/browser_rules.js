@@ -1,5 +1,5 @@
 'use strict'; /*jslint node:true es9:true*/
-import {site_not_found} from './fetch_api.js';
+import {site_not_found} from '../fetch/fetch_api.js';
 
 export const BROWSER_RULES = [
     site_not_found,

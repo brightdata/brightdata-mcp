@@ -6,9 +6,9 @@ import {fileURLToPath} from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
-import {unwrap} from '../test-helpers/untrusted.js';
+import {unwrap} from './helpers/untrusted.js';
 import {start_stub_server, close_stub_server}
-    from '../test-helpers/stub-server.js';
+    from './helpers/stub-server.js';
 
 const test_dir = dirname(fileURLToPath(import.meta.url));
 const repo_root = resolve(test_dir, '..');
@@ -32,7 +32,7 @@ test('scrape_batch sanitizes a partial batch (one success, one failure) '
             {capabilities: {tools: {}}});
         const transport = new StdioClientTransport({
             command: process.execPath,
-            args: ['--import', './test-helpers/redirect-api.mjs',
+            args: ['--import', './test/helpers/redirect-api.mjs',
                 'server.js'],
             cwd: repo_root,
             env,

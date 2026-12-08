@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {create_marketplace_catalog} from '../marketplace_catalog.js';
+import {create_marketplace_catalog} from '../src/datasets/marketplace_catalog.js';
 
 const DAY_MS = 24*60*60*1000;
 const list = [

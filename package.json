@@ -9,7 +9,7 @@
     },
     "scripts": {
         "start": "node server.js",
-        "test": "node --test"
+        "test": "node --test \"test/*.test.js\""
     },
     "keywords": [
         "mcp",
@@ -36,27 +36,7 @@
     },
     "files": [
         "server.js",
-        "search_utils.js",
-        "search_dataset_schema.js",
-        "browser_tools.js",
-        "browser_session.js",
-        "browser_rules.js",
-        "aria_snapshot_filter.js",
-        "content_gate.js",
-        "tool_groups.js",
-        "content_gate.js",
-        "scraper_catalog.js",
-        "scraper_run.js",
-        "safe_error.js",
-        "scraper_tools.js",
-        "business_search.js",
-        "marketplace_catalog.js",
-        "marketplace_query.js",
-        "marketplace_tools.js",
-        "sophie_assistant.js",
-        "untrusted_content.js",
-        "fetch_api.js",
-        "errors.js"
+        "src/"
     ],
     "mcpName": "io.github.brightdata/brightdata-mcp"
 }

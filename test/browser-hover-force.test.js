@@ -7,8 +7,8 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import axios from 'axios';
 import {chromium} from 'playwright';
-import {Browser_session} from '../browser_session.js';
-import {tools} from '../browser_tools.js';
+import {Browser_session} from '../src/browser/browser_session.js';
+import {tools} from '../src/browser/browser_tools.js';
 
 const tool = name=>{
     const found = tools.find(t=>t.name==name);

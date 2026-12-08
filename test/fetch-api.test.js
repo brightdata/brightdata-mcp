@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {to_page, to_items, max_chars, FETCH_RULES,
     ascii_url, fair_shares, fetch_formats, output_fields, SNAPSHOT_RULES}
-    from '../fetch_api.js';
-import {api_error} from '../errors.js';
+    from '../src/fetch/fetch_api.js';
+import {api_error} from '../src/errors.js';
 
 const long_md = '# Title\n\n'+'Some text. '.repeat(20);
 const record = (extra = {})=>({url: 'https://a.example/',
