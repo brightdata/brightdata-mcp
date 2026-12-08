@@ -85,7 +85,7 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
             +'snapshot_id with status "running": then poll '
             +'get_scraper_progress and call get_scraper_results when ready. '
             +'Records with an "error" field explain failed inputs.',
-        {dataset_id, method, input: z.array(z.record(z.string(), z.any()))
+        {dataset_id, method, input: z.array(z.object({}).catchall(z.any()))
             .min(1), limit_per_input: z.number().int().min(1).max(1000)
             .optional().default(10).describe('discover_by_* only')},
         (d, h)=>runner.run({...d, headers: h})),

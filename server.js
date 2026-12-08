@@ -496,7 +496,7 @@ addTool({
             .describe('Number of records to return (max 10, default 10)'),
         sort: z.union([
             z.enum(['default', 'random']),
-            z.array(z.record(z.enum(['asc', 'desc']))),
+            z.array(z.object({}).catchall(z.enum(['asc', 'desc']))),
         ]).optional().describe('Sorting: "default", "random", or a custom '
             +'array like [{"timestamp":"asc"}]. Use "default" or custom '
             +'sort to paginate with search_after.'),

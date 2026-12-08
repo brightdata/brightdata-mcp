@@ -53,9 +53,7 @@
                         },
                         {
                             "type": "object",
-                            "propertyNames": {
-                                "type": "string"
-                            },
+                            "properties": {},
                             "additionalProperties": {}
                         }
                     ],
@@ -514,9 +512,7 @@
                     "type": "array",
                     "items": {
                         "type": "object",
-                        "propertyNames": {
-                            "type": "string"
-                        },
+                        "properties": {},
                         "additionalProperties": {}
                     }
                 },
@@ -1100,9 +1096,7 @@
                             "type": "array",
                             "items": {
                                 "type": "object",
-                                "propertyNames": {
-                                    "type": "string"
-                                },
+                                "properties": {},
                                 "additionalProperties": {
                                     "type": "string",
                                     "enum": [

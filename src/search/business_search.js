@@ -151,7 +151,7 @@ export const business_search_schema = z.object({
     category: z.enum(['company', 'people'])
         .describe('company or people. Required.'),
     query: z.union([z.string().trim().min(1),
-        z.record(z.string(), z.unknown())]).describe(query_desc),
+        z.object({}).catchall(z.unknown())]).describe(query_desc),
     mode: z.enum(['instant', 'smart', 'ludicrous']).default('instant')
         .describe(mode_desc),
     view: view.default('summary').describe(view_desc),
