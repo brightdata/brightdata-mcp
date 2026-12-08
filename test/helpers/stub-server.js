@@ -63,6 +63,27 @@ export function start_stub_server(){
                         {name: 'mcp_browser'}]));
                     return;
                 }
+                // Browser API credential lookups, and a page for the
+                // local Chromium that stands in for the Browser API
+                if (req.method=='GET' && req.url=='/status')
+                {
+                    res.writeHead(200, {'Content-Type': 'application/json'});
+                    res.end(JSON.stringify({customer: 'stub'}));
+                    return;
+                }
+                if (req.method=='GET' && req.url.startsWith('/zone/passwords'))
+                {
+                    res.writeHead(200, {'Content-Type': 'application/json'});
+                    res.end(JSON.stringify({passwords: ['stub']}));
+                    return;
+                }
+                if (req.method=='GET' && req.url=='/browser-page')
+                {
+                    res.writeHead(200, {'Content-Type': 'text/html'});
+                    res.end('<title>Stub page</title>'
+                        +'<button>Stub button</button>');
+                    return;
+                }
                 if (req.method=='POST' && (req.url.startsWith('/search/')
                     || req.url.startsWith('/datasets/search/')))
                 {
