@@ -5,6 +5,9 @@ import {fileURLToPath} from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+import {Client as Client_2026} from '@modelcontextprotocol/client';
+import {StdioClientTransport as Stdio_2026}
+    from '@modelcontextprotocol/client/stdio';
 import {unwrap} from './helpers/untrusted.js';
 import {output_fields} from '../src/fetch/fetch_api.js';
 import {start_stub_server, close_stub_server, long_text}
@@ -99,4 +102,28 @@ test('web_fetch on the Fetch API, fully offline', async t=>{
     assert.equal(cut.content+more.content,
         long_text.slice(0, more.next.start), 'picks long.example from the '
         +'2-record batch snapshot');
+});
+
+test('a 2026 client gets web_fetch and its name reaches the API', async t=>{
+    const stub = await start_stub_server();
+    t.after(()=>close_stub_server(stub));
+    const env = {...process.env, API_TOKEN: 'fetch-test-token',
+        __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
+    delete env.GROUPS;
+    delete env.TOOLS;
+    // pinned: connect fails if the server does not serve 2026-07-28
+    const client = new Client_2026({name: 'fetch-test-2026', version: '0'},
+        {versionNegotiation: {mode: {pin: '2026-07-28'}}});
+    t.after(()=>client.close());
+    await client.connect(new Stdio_2026({cwd: repo_root, env,
+        command: process.execPath,
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
+    const res = await client.callTool({name: 'web_fetch',
+        arguments: {url: 'https://good.example/'}});
+    assert.ok(!res.isError, res.content[0].text);
+    assert.equal(JSON.parse(unwrap(res.content[0].text)).content,
+        '# Example\n\nHello world.');
+    const sent = stub.observed_requests.find(r=>
+        r.body?.[0]?.url=='https://good.example/');
+    assert.equal(sent.headers['x-mcp-client-name'], 'fetch-test-2026');
 });
