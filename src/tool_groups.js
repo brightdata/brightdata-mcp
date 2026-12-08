@@ -83,7 +83,6 @@ export const GROUPS = {
             ...base_tools,
             'search_engine_batch',
             'scrape_batch',
-            'session_stats',
         ],
     },
     GEO: {
@@ -127,11 +126,7 @@ export const get_total_tool_count = ()=>{
     return all_tools.size;
 };
 
-const renamed_tools = {scrape_as_markdown: 'web_fetch'};
-
 export const resolve_tool = name=>{
-    if (renamed_tools[name])
-        return [renamed_tools[name]];
     const short = name.replace(/^web_data_/, '');
     if (short==name)
         return [name];

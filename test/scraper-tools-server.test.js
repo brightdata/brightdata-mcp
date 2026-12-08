@@ -86,7 +86,7 @@ test('old groups and web_data names turn on the scraper tools', async t=>{
 test('no GROUPS or TOOLS turns on every tool', async t=>{
     const names = await list_tools(t, {GROUPS: '', TOOLS: ''});
     for (const name of ['scraping_browser_navigate', 'web_fetch',
-        'session_stats', 'run_scraper'])
+        'search_scrapers', 'run_scraper'])
     {
         assert.ok(names.includes(name), `${name} listed`);
     }
@@ -116,5 +116,6 @@ test('a TOOLS name that matches no tool is logged', async t=>{
     await client.connect(transport);
     await client.listTools();
     const warned = logs.match(/TOOLS: "[^"]+" matches no tool/g);
-    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool']);
+    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool',
+        'TOOLS: "scrape_as_markdown" matches no tool']);
 });

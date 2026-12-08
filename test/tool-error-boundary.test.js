@@ -252,8 +252,9 @@ test('the RATE_LIMIT cap is a titled error, not "execution failed"',
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
         args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
-    await client.callTool({name: 'session_stats', arguments: {}});
-    const res = await client.callTool({name: 'session_stats', arguments: {}});
+    await client.callTool({name: 'search_scrapers', arguments: {query: 'x'}});
+    const res = await client.callTool({name: 'search_scrapers',
+        arguments: {query: 'x'}});
     assert.equal(res.isError, true);
     assert.equal(res.content[0].text, 'Call limit reached: This MCP '
         +'server\'s RATE_LIMIT setting allows no more tool calls right now. '
@@ -278,7 +279,7 @@ test('browser tools count toward RATE_LIMIT and typed text is not logged',
     transport.stderr.on('data', d=>{ logs += d; });
     t.after(()=>client.close());
     await client.connect(transport);
-    await client.callTool({name: 'session_stats', arguments: {}});
+    await client.callTool({name: 'search_scrapers', arguments: {query: 'x'}});
     const res = await client.callTool({name: 'scraping_browser_type_ref',
         arguments: {ref: '1', element: 'password box',
             text: 'typed-secret-canary'}});

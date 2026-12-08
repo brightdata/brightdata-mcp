@@ -1338,22 +1338,6 @@
         }
     },
     {
-        "name": "session_stats",
-        "description": "Tell the user about the tool usage during this session",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-            "$schema": "https://json-schema.org/draft/2020-12/schema"
-        },
-        "annotations": {
-            "title": "Session Stats",
-            "readOnlyHint": true,
-            "destructiveHint": false,
-            "idempotentHint": true,
-            "openWorldHint": false
-        }
-    },
-    {
         "name": "web_fetch",
         "description": "Fetch one web page. Returns JSON: url, format, content, plus title and note when present. content is the page in one format, markdown by default. Pick another with the format param:\n- text: plain text, no links or headings\n- html: raw HTML, for CSS selectors or data hidden in the markup\n- ld_json: schema.org data (price, rating, author...)\nIf the page has no data in that format, markdown is returned instead, with a note. No JavaScript rendering. Pages that take longer than 45 s time out. Pages over 40,000 characters are cut. To read the rest for free, call again with the snapshot_id and start values from the result's next field.",
         "inputSchema": {

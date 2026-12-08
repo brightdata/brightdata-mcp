@@ -135,16 +135,16 @@ function check_rate_limit(){
     const now = Date.now();
     const window_start = now - rate_limit_config.window;
     
-    debug_stats.call_timestamps = debug_stats.call_timestamps
+    call_timestamps = call_timestamps
         .filter(timestamp=>timestamp>window_start);
-    
-    if (debug_stats.call_timestamps.length>=rate_limit_config.limit)
+
+    if (call_timestamps.length>=rate_limit_config.limit)
     {
         throw Object.assign(new Error(`RATE_LIMIT is `
             +`${rate_limit_config.display}`), {reason: 'call_limit'});
     }
     
-    debug_stats.call_timestamps.push(now);
+    call_timestamps.push(now);
     return true;
 }
 
@@ -200,7 +200,7 @@ const instructions = 'Bright Data tools fetch live web data. For a known '
     +'still running, poll get_scraper_progress, then call '
     +'get_scraper_results.';
 
-let debug_stats = {tool_calls: {}, session_calls: 0, call_timestamps: []};
+let call_timestamps = [];
 
 const tool_names = new Set();
 const tools = [];
@@ -553,26 +553,6 @@ external_content_tools.add('collect_dataset');
 external_content_tools.add('run_scraper');
 external_content_tools.add('get_scraper_results');
 
-addTool({
-    name: 'session_stats',
-    description: 'Tell the user about the tool usage during this session',
-    annotations: {
-        title: 'Session Stats',
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-        idempotentHint: true,
-    },
-    parameters: z.object({}),
-    execute: tool_fn('session_stats', async()=>{
-        let used_tools = Object.entries(debug_stats.tool_calls);
-        let lines = ['Tool calls this session:'];
-        for (let [name, calls] of used_tools)
-            lines.push(`- ${name} tool: called ${calls} times`);
-        return lines.join('\n');
-    }),
-});
-
 const datasets = [{
     id: 'chatgpt_ai_insights',
     dataset_id: 'gd_m7aof0k82r803d5bjm',
@@ -752,9 +732,6 @@ function tool_fn(name, fn, rules = []){
         };
         try {
             check_rate_limit();
-            debug_stats.tool_calls[name] = (debug_stats.tool_calls[name]||0)
-                +1;
-            debug_stats.session_calls++;
             let result = await fn(data, extended_ctx);
             if (page_content_tools.has(name))
             {

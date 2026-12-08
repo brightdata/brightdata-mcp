@@ -40,7 +40,6 @@ const expected = {
     list_marketplace_datasets: closed,
     query_dataset: write,
     collect_dataset: web,
-    session_stats: closed,
     ask_brightdata_assistant: assistant,
     search_scrapers: closed,
     get_scraper_details: closed,

@@ -18,7 +18,7 @@
   <a href="#quick-start">Quick Start</a> •
   <a href="#pricing-and-free-tier">Pricing</a> •
   <a href="#use-cases">Use Cases</a> •
-  <a href="#tools-reference-34-tools">Tools</a> •
+  <a href="#tools-reference-33-tools">Tools</a> •
   <a href="#agent-skills">Agent Skills</a> •
   <a href="#documentation">Docs</a> •
   <a href="#support">Support</a>
@@ -32,7 +32,7 @@
 
 ## Overview
 
-The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **34 tools** covering:
+The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **33 tools** covering:
 
 - **Web search** — Bing and Google results as structured data
 - **Page scraping (Fetch API)** — any URL as Markdown, text, HTML or JSON-LD. Long pages can be read in parts
@@ -350,9 +350,9 @@ Gather source material from many pages at once, filtered by recency and relevanc
 
 Tools are organized into groups so you only load what you need. Fewer tools means less context for your agent to process.
 
-- With no `GROUPS` or `TOOLS`, all 34 tools are enabled. Setting either one limits the server to those tools only
+- With no `GROUPS` or `TOOLS`, all 33 tools are enabled. Setting either one limits the server to those tools only
 - `GROUPS` enables tool bundles. Comma-separated: `GROUPS="scrapers,browser"` (local) or `&groups=scrapers,browser` (hosted URL)
-- `TOOLS` adds individual tools on top: `TOOLS="scrape_batch,session_stats"`. On its own, it enables only the tools you list
+- `TOOLS` adds individual tools on top: `TOOLS="scrape_batch,search_engine_batch"`. On its own, it enables only the tools you list
 - Every group also includes `search_engine`, `web_fetch` and `ask_brightdata_assistant`
 - Group ID `custom` is reserved; use `TOOLS` for individual picks
 
@@ -403,7 +403,7 @@ Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub da
 
 ---
 
-## Tools Reference (34 Tools)
+## Tools Reference (33 Tools)
 
 ### Which tool to use
 
@@ -436,7 +436,6 @@ Notes on scraper runs:
 | `search_engine_batch` | Up to 5 search queries in one call. Searches not done within 55 s return a timeout error | default / `advanced_scraping` |
 | `web_fetch` | Any URL. Returns the content as markdown (default), text, html or ld_json. No JavaScript rendering. Pages over 40,000 characters are cut; to read the rest at no extra cost, call again with `snapshot_id` and `start` from the result's `next` field. Pages over 20 MB are refused | default / every group |
 | `scrape_batch` | Up to 5 URLs in one call. Returns the content as markdown (default), text, html or ld_json. 40,000 characters in total, shared between pages; each cut page has a `next` for `web_fetch`. Pages over 30 MB together are refused | default / `advanced_scraping` |
-| `session_stats` | Tool usage counts for the current session | default / `advanced_scraping` |
 
 </details>
 
@@ -597,7 +596,7 @@ Bright Data's agent skills teach your agent when and how to use Bright Data. The
 | `BASE_TIMEOUT` | Request timeout in seconds for the search and dataset tools (search also stops at 55 s) | No limit | `60`, `120` |
 | `BASE_MAX_RETRIES` | Max retries for the search and dataset tools on transient errors (0-3) | `0` | `1`, `3` |
 | `GROUPS` | Comma-separated tool group IDs. Limits the server to these groups | All tools | `scrapers,browser` |
-| `TOOLS` | Comma-separated individual tool names. Limits the server to these tools | All tools | `scrape_batch,session_stats` |
+| `TOOLS` | Comma-separated individual tool names. Limits the server to these tools | All tools | `scrape_batch,search_engine_batch` |
 
 ### Content gate
 

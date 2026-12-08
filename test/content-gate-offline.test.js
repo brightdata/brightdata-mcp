@@ -126,10 +126,10 @@ test('a clean page is returned untouched and nobody is asked', async()=>{
 
 test('a non-gated tool is unaffected', async()=>{
     await with_gate({}, async({client, recorded})=>{
-        const result = await client.callTool({name: 'session_stats',
-            arguments: {}});
+        const result = await client.callTool({name: 'search_scrapers',
+            arguments: {query: 'amazon'}});
         assert.equal(recorded.length, 0);
-        assert.match(text_of(result), /Tool calls this session:/);
+        assert.match(text_of(result), /Amazon Reviews/);
     });
 });
 
