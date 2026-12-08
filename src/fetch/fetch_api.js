@@ -71,7 +71,7 @@ export const site_not_found = {details: /could not resolve host/i,
     todo: 'Check the URL spelling; retrying won\'t help.'};
 
 // checked before PAGE_RULES only when the request set a country
-export const COUNTRY_RULES = [
+const COUNTRY_RULES = [
     {page: 'bad_cmd_arg', details: /country/i, title: 'Country not supported',
         what: 'Bright Data does not accept country "{country}"',
         todo: 'Use a 2-letter ISO code such as us, de, jp, or omit country.'},
@@ -83,7 +83,7 @@ export const COUNTRY_RULES = [
         todo: 'Use another country or omit country.'},
 ];
 
-export const PAGE_RULES = [
+const PAGE_RULES = [
     site_not_found,
     {page: 'dead_page', title: 'Page not found',
         what: '{url} does not exist (404)',
@@ -114,7 +114,7 @@ export const PAGE_RULES = [
         todo: 'Read the details. Retry once.'},
 ];
 
-export const BATCH_RULES = [
+const BATCH_RULES = [
     {reason: 'batch_failed', title: 'Batch failed',
         what: 'The batch job failed on Bright Data\'s side',
         todo: 'Retry once.'},
@@ -284,7 +284,7 @@ export const to_items = (urls, records, format, snapshot_id)=>{
         : {url, error: page_error('no_data', url, 'no record for this URL')});
 };
 
-export const batch_timing = {cancel_ms: batch_cancel_s*1000,
+const batch_timing = {cancel_ms: batch_cancel_s*1000,
     deadline_ms: 57000, poll_ms: 1000};
 const sleep = ms=>new Promise(done=>setTimeout(done, ms));
 

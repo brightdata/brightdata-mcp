@@ -2,7 +2,7 @@
 import {z} from 'zod';
 import {tool_error} from '../errors.js';
 
-export const BUSINESS_SEARCH_TIMEOUT_MS = 50*1000;
+const BUSINESS_SEARCH_TIMEOUT_MS = 50*1000;
 
 export const BUSINESS_SEARCH_RULES = [
     {kind: 'timeout', title: 'Search timed out',

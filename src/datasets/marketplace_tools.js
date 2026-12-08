@@ -39,7 +39,7 @@ const SAVE_FAILED_RULE = {reason: 'save_failed', title: 'Records too large',
         +'a file',
     todo: 'Call again with fewer fields.'};
 
-export const QUERY_RULES = [
+const QUERY_RULES = [
     DATASET_NOT_FOUND,
     {status: 402, title: 'Not enough funds',
         what: 'The Bright Data balance doesn\'t cover this query',
@@ -153,7 +153,7 @@ export function create_records_saver({base = tmpdir(), ttl_ms = DAY_MS} = {}){
     };
 }
 
-export const save_records = create_records_saver();
+const save_records = create_records_saver();
 
 export function marketplace_tools({catalog, tool_fn, headers, request,
     save = save_records}){

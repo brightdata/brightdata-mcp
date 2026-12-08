@@ -112,20 +112,6 @@ export const GROUPS = {
     },
 };
 
-export const get_all_group_ids = ()=>{
-    return Object.values(GROUPS)
-        .map(group=>group.id)
-        .filter(id=>id!=='custom');
-};
-
-export const get_total_tool_count = ()=>{
-    const all_tools = new Set();
-    for (let group of Object.values(GROUPS))
-        for (let tool of group.tools)
-            all_tools.add(tool);
-    return all_tools.size;
-};
-
 export const resolve_tool = name=>{
     const short = name.replace(/^web_data_/, '');
     if (short==name)
