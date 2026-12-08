@@ -1,6 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync, writeFileSync} from 'node:fs';
 import url from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
@@ -65,7 +66,7 @@ const expected = {
     scraping_browser_type_ref: act,
 };
 
-test('every tool sets all four hints to the expected values', async t=>{
+const list_tools = async t=>{
     const stub = await start_stub_server();
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'annotations-test-token',
@@ -78,7 +79,11 @@ test('every tool sets all four hints to the expected values', async t=>{
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
         args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
-    const {tools} = await client.listTools();
+    return (await client.listTools()).tools;
+};
+
+test('every tool sets all four hints to the expected values', async t=>{
+    const tools = await list_tools(t);
     assert.deepEqual(tools.map(x=>x.name).sort(),
         Object.keys(expected).sort());
     for (const {name, annotations: a = {}} of tools)
@@ -88,4 +93,20 @@ test('every tool sets all four hints to the expected values', async t=>{
         assert.deepEqual({readOnlyHint, destructiveHint, openWorldHint,
             idempotentHint}, expected[name], name);
     }
+});
+
+// tools/list as the model sees it. A change here is a change for every
+// client: update the file on purpose with UPDATE_SNAPSHOT=1 and review
+// the diff.
+test('tools/list matches test/tools-list.snapshot.json', async t=>{
+    const file = resolve(repo_root, 'test/tools-list.snapshot.json');
+    const tools = (await list_tools(t))
+        .map(({name, title, description, inputSchema, annotations})=>
+            ({name, title, description, inputSchema, annotations}))
+        .sort((a, b)=>a.name.localeCompare(b.name));
+    const json = JSON.stringify(tools, null, 4)+'\n';
+    if (process.env.UPDATE_SNAPSHOT)
+        writeFileSync(file, json);
+    assert.deepEqual(JSON.parse(json),
+        JSON.parse(readFileSync(file, 'utf8')));
 });

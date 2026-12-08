@@ -1,0 +1,1425 @@
+[
+    {
+        "name": "ask_brightdata_assistant",
+        "description": "Ask Bright Data's support assistant (Sophie) a question about Bright Data products, APIs, MCP usage, zones, scraping, or account setup. Use when the user asks \"how do I...\" about Bright Data, when you hit a Bright Data error you don't recognize, or when deciding between products (Web Unlocker vs. Scraping Browser vs. dataset tools). Supports threaded follow-ups via dialog_id.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20480,
+                    "description": "The question to ask. Max 20480 chars."
+                },
+                "dialog_id": {
+                    "type": "string",
+                    "minLength": 24,
+                    "maxLength": 24,
+                    "description": "Optional 24-char dialog_id from a previous call to continue the same thread."
+                }
+            },
+            "required": [
+                "question"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Ask Bright Data Assistant",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "business_search",
+        "description": "Find companies or people (LinkedIn data) by description or criteria. Ranked results in one call. First choice to find companies or people.\nUp to 10 records per call; each call is billed.\nResult: JSON with meta and documents. meta.matched is a lower bound, not a total. meta.coverage_percent below 100 means a partial result. Empty documents means no match, not that the company or person does not exist. A missing field means no stored value.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "enum": [
+                        "company",
+                        "people"
+                    ],
+                    "description": "company or people. Required."
+                },
+                "query": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    ],
+                    "description": "instant and smart: plain text, 1-200 characters, for example \"fintech startups in Berlin\". ludicrous: a JSON object.\nOperators: {\"and\": [..]}, {\"or\": [..]}, {\"not\": cond}, {\"equals\": {field: value}}, {\"in\": {field: [values]}}, {\"range\": {field: {\">=\": n, \"<=\": n}}}, {\"text\": {field: \"words\"}} or {\"text\": {field: {\"value\": \"words\", \"mode\": \"all\"}}}.\nText modes: top-bm25 (default, ranked partial match), all (every word must match), all-or-top-bm25 (all words first, then partial matches). No phrase match.\nExample: {\"and\": [{\"text\": {\"industry\": \"software\"}}, {\"in\": {\"headquarters_country_code\": [\"US\", \"GB\"]}}]}\nCompany fields. text: name industry about slogan specialties headquarters_location. equals/in: headquarters_country_code funding_stage. equals: headquarters_city organization_type. in: offices_country_codes offices_cities. range: employees_in_linkedin company_size_from company_size_to funding_raised linkedin_followers. range/equals: founded_year.\nfunding_stage values: pre-seed seed angel series-a series-b series-c series-d series-e series-unknown grant debt convertible-note crowdfunding non-equity-assistance corporate-round private-equity undisclosed.\nPeople fields. text: name current_title about location current_company_name current_company_industry past_job_titles past_company_names certification_names education_schools education_details all_text role company skill. equals/in: city country_code linkedin_person_id. range: current_tenure_months followers. range/equals/in: experience_years.\nEach field list belongs to one category."
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "instant",
+                        "smart",
+                        "ludicrous"
+                    ],
+                    "default": "instant",
+                    "description": "How the query runs. Default instant.\ninstant: query is plain text. An AI planner turns it into filters and ranks the matches. Use it for most questions.\nsmart: as instant, then an AI reranks the best 50 matches for fit to the question. Slower and costs more. Use it when the order matters, for example \"the best fit\" or \"the most relevant\".\nludicrous: query is a JSON object (see query). Exact filters, no AI, fastest. Use it when you know the fields and values, when instant gives wrong matches, or to page past 100 matches."
+                },
+                "view": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "summary",
+                                "full"
+                            ]
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "fields": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "minItems": 1
+                                }
+                            },
+                            "required": [
+                                "fields"
+                            ],
+                            "additionalProperties": false
+                        }
+                    ],
+                    "default": "summary",
+                    "description": "Which fields each record returns. Default summary.\nsummary: the main fields.\n  company: company_id url name slogan about industry specialties organization_type company_size_from company_size_to founded_year headquarters_location headquarters_country_code offices_cities linkedin_followers employees_in_linkedin funding_stage funding_raised domain website logo scraped_at.\n  people: name url current_title current_company_name current_tenure_months about past_job_titles location city country_code experience_years followers connections.\nfull: all fields, the summary fields plus others, for example the fields below. Records are large: use limit 5 or less.\n  company: headquarters_city offices_country_codes offices_addresses directions_urls alumni_count alumni_information linkedin_follower_to_employee_ratio investor_names crunchbase_id image linkedin_id.\n  people: first_name recommendations_count recommendations influencer patent_count past_company_names education_schools education_details certification_names languages current_company_industry current_company_specialties current_company_description current_company_slogan current_company_headquarters current_company_country_code current_company_size_from current_company_size_to current_company_funding_stage current_company_funding_raised avatar linkedin_num_id linkedin_person_id.\n{\"fields\": [..]}: only the named fields, any of the summary or full fields of the category. The smallest result. Example for people: {\"fields\": [\"name\", \"url\", \"current_title\", \"current_company_name\"]}."
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 0,
+                    "description": "Records to skip, default 0. For the next page, add limit to offset. instant and smart: offset+limit 100 or less. ludicrous: offset 1000 or less."
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Records per call, 1-10. Default 10, or 5 with view full. With view full: 5 or less."
+                }
+            },
+            "required": [
+                "category",
+                "query"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Business Search",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "chatgpt_ai_insights",
+        "description": "Send a prompt to ChatGPT and get back AI-generated insights.\nReturns structured answer text, citations, recommendations, and markdown. Useful for GEO and LLM as a judge.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "prompt"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Chatgpt Ai Insights",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "collect_dataset",
+        "description": "Get the records of a query_dataset job by its snapshot_id. Waits up to wait_seconds; if the job is still running it returns status \"pending\": call again. Results over 40,000 characters are saved to a file (records_file); if you can't read it, call again with fewer fields.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "snapshot_id": {
+                    "type": "string",
+                    "description": "snapshot_id from query_dataset"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Only keep these fields of each record. Default: those given to query_dataset."
+                },
+                "wait_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 45,
+                    "default": 25,
+                    "description": "Seconds to wait for the job."
+                }
+            },
+            "required": [
+                "snapshot_id"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Collect Dataset Records",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "get_scraper_details",
+        "description": "Show the scraper description, input fields, example input and main output fields for one method. Call before run_scraper and build the input from sample_input or input_fields. Records may contain more fields than output_fields lists.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_id": {
+                    "type": "string",
+                    "description": "dataset_id from search_scrapers"
+                },
+                "method": {
+                    "type": "string",
+                    "description": "One of the scraper collection_methods, exactly as listed (some names are misspelled on purpose)"
+                }
+            },
+            "required": [
+                "dataset_id",
+                "method"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Get Scraper Details",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "get_scraper_progress",
+        "description": "Status of a run: starting, running, ready, failed or canceled.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "snapshot_id": {
+                    "type": "string",
+                    "description": "snapshot_id from run_scraper"
+                }
+            },
+            "required": [
+                "snapshot_id"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Get Scraper Progress",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "get_scraper_results",
+        "description": "Records of a finished run. Returns status \"running\" if not ready yet.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "snapshot_id": {
+                    "type": "string",
+                    "description": "snapshot_id from run_scraper"
+                }
+            },
+            "required": [
+                "snapshot_id"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Get Scraper Results",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "list_dataset_fields",
+        "description": "List the filterable fields of a dataset (field name, type, and description). Call this before search_dataset or query_dataset to learn which field names and types you can filter on. Takes a dataset_id from list_marketplace_datasets, or one of the search_dataset ids:\n- gd_l1viktl72bvl7bjuj0: LinkedIn people profiles\n- gd_me5ppxjr2ge6icjuh0: LinkedIn people profiles (contact-enriched)\n- gd_l1vikfnt1wgvvqz95w: LinkedIn company information",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_id": {
+                    "type": "string",
+                    "description": "dataset_id from list_marketplace_datasets, or a search_dataset id"
+                }
+            },
+            "required": [
+                "dataset_id"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "List Dataset Fields",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "list_marketplace_datasets",
+        "description": "Find a Bright Data Marketplace dataset for query_dataset. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Returns dataset_id, name and size (number of records), at most 50 matches. Next: list_dataset_fields, then query_dataset.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "string",
+                    "description": "Words that must all appear in the dataset name or id, e.g. \"amazon reviews\"."
+                }
+            },
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "List Marketplace Datasets",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "query_dataset",
+        "description": "Find records in a Bright Data Marketplace dataset by exact filters on its fields. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Each record is billed, and the filter API allows 5 calls per minute.\nCall list_marketplace_datasets for a dataset_id, then list_dataset_fields for field names.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nMost datasets start a job: this returns a snapshot_id at once, then call collect_dataset for the records. A job takes a minute to over an hour, and may time out on very large datasets. The 3 LinkedIn datasets of search_dataset return records here, with total_hits.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_id": {
+                    "type": "string",
+                    "description": "dataset_id from list_marketplace_datasets"
+                },
+                "filter": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                        "and",
+                                        "or"
+                                    ]
+                                },
+                                "filters": {
+                                    "type": "array",
+                                    "items": {
+                                        "anyOf": [
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "operator": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "and",
+                                                            "or"
+                                                        ]
+                                                    },
+                                                    "filters": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "operator": {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "and",
+                                                                                "or"
+                                                                            ]
+                                                                        },
+                                                                        "filters": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "name": {
+                                                                                        "type": "string",
+                                                                                        "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
+                                                                                    },
+                                                                                    "operator": {
+                                                                                        "type": "string",
+                                                                                        "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
+                                                                                    },
+                                                                                    "value": {
+                                                                                        "anyOf": [
+                                                                                            {
+                                                                                                "type": "string"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "number"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "boolean"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "array",
+                                                                                                "items": {
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "number",
+                                                                                                        "boolean"
+                                                                                                    ]
+                                                                                                }
+                                                                                            }
+                                                                                        ],
+                                                                                        "description": "Value to compare against. Omit for is_null / is_not_null."
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "name",
+                                                                                    "operator"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                            },
+                                                                            "minItems": 1
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "operator",
+                                                                        "filters"
+                                                                    ],
+                                                                    "additionalProperties": false
+                                                                },
+                                                                {
+                                                                    "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                                }
+                                                            ]
+                                                        },
+                                                        "minItems": 1
+                                                    }
+                                                },
+                                                "required": [
+                                                    "operator",
+                                                    "filters"
+                                                ],
+                                                "additionalProperties": false
+                                            },
+                                            {
+                                                "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                            }
+                                        ]
+                                    },
+                                    "minItems": 1
+                                }
+                            },
+                            "required": [
+                                "operator",
+                                "filters"
+                            ],
+                            "additionalProperties": false
+                        },
+                        {
+                            "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                        }
+                    ],
+                    "description": "Filter tree describing which records to match. Required, cannot be empty."
+                },
+                "records_limit": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 25,
+                    "description": "Maximum records to return. Each record is billed and can be large, so 5-10 is usually right."
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Only keep these fields of each record (names from list_dataset_fields). Strongly recommended: records can have 100+ fields."
+                }
+            },
+            "required": [
+                "dataset_id",
+                "filter",
+                "records_limit"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Query Dataset",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "refresh_scrapers",
+        "description": "Reload the scraper list now instead of waiting for the daily refresh.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Refresh Scrapers",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "run_scraper",
+        "description": "Run a scraper method. input is a list of objects shaped like sample_input from get_scraper_details, one per URL or query. collect_by_url returns one record per input; discover_by_* methods return up to limit_per_input records per input, and every record is billed. Waits up to 45 seconds; if still running it returns snapshot_id with status \"running\": then poll get_scraper_progress and call get_scraper_results when ready. Records with an \"error\" field explain failed inputs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_id": {
+                    "type": "string",
+                    "description": "dataset_id from search_scrapers"
+                },
+                "method": {
+                    "type": "string",
+                    "description": "One of the scraper collection_methods, exactly as listed (some names are misspelled on purpose)"
+                },
+                "input": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "minItems": 1
+                },
+                "limit_per_input": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "default": 10,
+                    "description": "discover_by_* only"
+                }
+            },
+            "required": [
+                "dataset_id",
+                "method",
+                "input"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Run Scraper",
+            "readOnlyHint": false,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scrape_batch",
+        "description": "Fetch up to 5 web pages at once. Returns a JSON array in input order, one item per URL: url, format, content, plus title and note when present; or url and error if that page failed. content is the page in one format, markdown by default. Pick another with the format param:\n- text: plain text, no links or headings\n- html: raw HTML, for CSS selectors or data hidden in the markup\n- ld_json: schema.org data (price, rating, author...)\nIf a page has no data in that format, markdown is returned instead, with a note. No JavaScript rendering. Pages that take longer than 35 s time out (45 s when only one URL is sent). The whole result is cut at 40,000 characters, shared between pages. To read the rest of a cut page for free, call web_fetch with its url and the snapshot_id and start values from that item's next field.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "urls": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "format": "uri"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                },
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "text",
+                        "html",
+                        "ld_json"
+                    ],
+                    "default": "markdown"
+                },
+                "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$",
+                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\""
+                }
+            },
+            "required": [
+                "urls"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Scrape Batch",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_click_ref",
+        "description": "Click on an element using its ref from the ARIA snapshot.\nUse scraping_browser_snapshot first to get the correct ref values.\nThis is more reliable than CSS selectors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": "The ref attribute from the ARIA snapshot (e.g., \"23\")"
+                },
+                "element": {
+                    "type": "string",
+                    "description": "Description of the element being clicked for context"
+                },
+                "force": {
+                    "type": "boolean",
+                    "description": "Skip the checks that the element is stable, enabled and not covered by another element. The click is still sent at the element's position, so an element covering it receives the click. Default false"
+                }
+            },
+            "required": [
+                "ref",
+                "element"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Click Element",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_fill_form",
+        "description": "Fill multiple form fields in one operation.\nUse scraping_browser_snapshot first to get the correct ref values.\nThis is more efficient than filling fields one by one.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Human-readable field name"
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "textbox",
+                                    "checkbox",
+                                    "radio",
+                                    "combobox",
+                                    "slider"
+                                ],
+                                "description": "Type of the field"
+                            },
+                            "ref": {
+                                "type": "string",
+                                "description": "Exact target field reference from the page snapshot"
+                            },
+                            "value": {
+                                "type": "string",
+                                "description": "Value to fill in the field. For checkbox: use \"true\" or \"false\". For combobox: use the text of the option to select."
+                            }
+                        },
+                        "required": [
+                            "name",
+                            "type",
+                            "ref",
+                            "value"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "description": "Fields to fill in"
+                }
+            },
+            "required": [
+                "fields"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Fill Form",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_get_html",
+        "description": "Get the HTML content of the current page. Avoid using this tool and if used, use full_page option unless it is important to see things like script tags since this can be large",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "full_page": {
+                    "type": "boolean",
+                    "description": "Whether to get the full page HTML including head and script tags\nAvoid this if you only need the extra HTML, since it can be quite large"
+                }
+            },
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Get HTML",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_get_text",
+        "description": "Get the text content of the current page",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Get Text",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_go_back",
+        "description": "Go back to the previous page",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Go Back",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_go_forward",
+        "description": "Go forward to the next page",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Go Forward",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_hover_ref",
+        "description": "Move the mouse over an element using its ref from the ARIA snapshot.\nUse it to open menus, tooltips and other content shown on hover, then take a new snapshot to see it.\nUse scraping_browser_snapshot first to get the correct ref values.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": "The ref attribute from the ARIA snapshot (e.g., \"23\")"
+                },
+                "element": {
+                    "type": "string",
+                    "description": "Description of the element to hover over"
+                }
+            },
+            "required": [
+                "ref",
+                "element"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Hover Element",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_navigate",
+        "description": "Navigate a scraping browser session to a new URL",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^https?:\\/\\/",
+                    "description": "The URL to navigate to"
+                },
+                "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$",
+                    "description": "Optional 2-letter ISO country code to route the browser session (e.g., \"US\", \"GB\")"
+                }
+            },
+            "required": [
+                "url"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Navigate",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_network_requests",
+        "description": "Get all network requests made since loading the current page.\nShows HTTP method, URL, status code and status text for each request.\nUseful for debugging API calls, tracking data fetching, and understanding page behavior.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Network Requests",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_screenshot",
+        "description": "Take a screenshot of the current page. Set full_page to capture the whole scrollable page.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "full_page": {
+                    "type": "boolean",
+                    "description": "Whether to screenshot the full page (default: false)\nYou should avoid fullscreen if it's not important, since the images can be quite large"
+                }
+            },
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Screenshot",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_scroll",
+        "description": "Scroll to the bottom of the current page",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Scroll",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_scroll_to_ref",
+        "description": "Scroll to a specific element using its ref from the ARIA snapshot.\nUse scraping_browser_snapshot first to get the correct ref values.\nThis is more reliable than CSS selectors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": "The ref attribute from the ARIA snapshot (e.g., \"23\")"
+                },
+                "element": {
+                    "type": "string",
+                    "description": "Description of the element to scroll to"
+                }
+            },
+            "required": [
+                "ref",
+                "element"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Scroll to Element",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_snapshot",
+        "description": "Capture an ARIA snapshot of the current page showing all interactive elements with their refs.\nThis provides accurate element references that can be used with ref-based tools.\nUse this before interacting with elements to get proper refs instead of guessing selectors.\nA filtered snapshot does not include page text; If necessary, call scraping_browser_get_text to read it.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "filtered": {
+                    "type": "boolean",
+                    "description": "List only buttons, links and fields (default: false). Saves tokens. Use true for sensitive actions (payments, account changes) so page text cannot pose as an element."
+                }
+            },
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Snapshot",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_type_ref",
+        "description": "Type text into an element using its ref from the ARIA snapshot.\nUse scraping_browser_snapshot first to get the correct ref values.\nThis is more reliable than CSS selectors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": "The ref attribute from the ARIA snapshot (e.g., \"23\")"
+                },
+                "element": {
+                    "type": "string",
+                    "description": "Description of the element being typed into for context"
+                },
+                "text": {
+                    "type": "string",
+                    "description": "Text to type"
+                },
+                "submit": {
+                    "type": "boolean",
+                    "description": "Whether to submit the form after typing (press Enter)"
+                }
+            },
+            "required": [
+                "ref",
+                "element",
+                "text"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Type Text",
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "scraping_browser_wait_for_ref",
+        "description": "Wait for an element to be visible using its ref from the ARIA snapshot.\nUse scraping_browser_snapshot first to get the correct ref values.\nThis is more reliable than CSS selectors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string",
+                    "description": "The ref attribute from the ARIA snapshot (e.g., \"23\")"
+                },
+                "element": {
+                    "type": "string",
+                    "description": "Description of the element being waited for"
+                },
+                "timeout": {
+                    "type": "number",
+                    "description": "Maximum time to wait in milliseconds (default: 30000)"
+                }
+            },
+            "required": [
+                "ref",
+                "element"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Browser Wait for Element",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "search_dataset",
+        "description": "Exact filters on raw LinkedIn dataset fields, the contact-enriched people dataset, or when business_search is not enabled for this account. To find companies or people by description or criteria.\nFirst call list_dataset_fields to get valid field names.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nFor any other dataset, use query_dataset.\nSupported dataset_id values:\n- gd_l1viktl72bvl7bjuj0: LinkedIn people profiles\n- gd_me5ppxjr2ge6icjuh0: LinkedIn people profiles (contact-enriched)\n- gd_l1vikfnt1wgvvqz95w: LinkedIn company information",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_id": {
+                    "type": "string",
+                    "enum": [
+                        "gd_l1viktl72bvl7bjuj0",
+                        "gd_me5ppxjr2ge6icjuh0",
+                        "gd_l1vikfnt1wgvvqz95w"
+                    ]
+                },
+                "filter": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                        "and",
+                                        "or"
+                                    ]
+                                },
+                                "filters": {
+                                    "type": "array",
+                                    "items": {
+                                        "anyOf": [
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "operator": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "and",
+                                                            "or"
+                                                        ]
+                                                    },
+                                                    "filters": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "operator": {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "and",
+                                                                                "or"
+                                                                            ]
+                                                                        },
+                                                                        "filters": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "name": {
+                                                                                        "type": "string",
+                                                                                        "description": "Field name to filter on. Get valid field names from the list_dataset_fields tool."
+                                                                                    },
+                                                                                    "operator": {
+                                                                                        "type": "string",
+                                                                                        "description": "Filter operator, one of: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null"
+                                                                                    },
+                                                                                    "value": {
+                                                                                        "anyOf": [
+                                                                                            {
+                                                                                                "type": "string"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "number"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "boolean"
+                                                                                            },
+                                                                                            {
+                                                                                                "type": "array",
+                                                                                                "items": {
+                                                                                                    "type": [
+                                                                                                        "string",
+                                                                                                        "number",
+                                                                                                        "boolean"
+                                                                                                    ]
+                                                                                                }
+                                                                                            }
+                                                                                        ],
+                                                                                        "description": "Value to compare against. Omit for is_null / is_not_null."
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "name",
+                                                                                    "operator"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                            },
+                                                                            "minItems": 1
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "operator",
+                                                                        "filters"
+                                                                    ],
+                                                                    "additionalProperties": false
+                                                                },
+                                                                {
+                                                                    "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                                                }
+                                                            ]
+                                                        },
+                                                        "minItems": 1
+                                                    }
+                                                },
+                                                "required": [
+                                                    "operator",
+                                                    "filters"
+                                                ],
+                                                "additionalProperties": false
+                                            },
+                                            {
+                                                "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                                            }
+                                        ]
+                                    },
+                                    "minItems": 1
+                                }
+                            },
+                            "required": [
+                                "operator",
+                                "filters"
+                            ],
+                            "additionalProperties": false
+                        },
+                        {
+                            "$ref": "#/properties/filter/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items/anyOf/0/properties/filters/items"
+                        }
+                    ],
+                    "description": "Filter tree describing which records to match. Required, cannot be empty."
+                },
+                "size": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 10,
+                    "default": 10,
+                    "description": "Number of records to return (max 10, default 10)"
+                },
+                "sort": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "default",
+                                "random"
+                            ]
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "string",
+                                    "enum": [
+                                        "asc",
+                                        "desc"
+                                    ]
+                                }
+                            }
+                        }
+                    ],
+                    "description": "Sorting: \"default\", \"random\", or a custom array like [{\"timestamp\":\"asc\"}]. Use \"default\" or custom sort to paginate with search_after."
+                },
+                "search_after": {
+                    "type": "array",
+                    "description": "Pagination cursor from a previous response's search_after value."
+                }
+            },
+            "required": [
+                "dataset_id",
+                "filter"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Search Dataset",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "search_engine",
+        "description": "Search Bing (default) or Google. Returns JSON: organic results with link, title and description. Searches not done within 55 s return a timeout error.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "engine": {
+                    "type": "string",
+                    "enum": [
+                        "bing",
+                        "google"
+                    ],
+                    "default": "bing"
+                },
+                "country": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 2,
+                    "description": "2-letter country code, e.g. \"us\", \"de\""
+                },
+                "page": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Results page, starting at 0. The number of results on a page varies."
+                },
+                "time_range": {
+                    "type": "string",
+                    "enum": [
+                        "hour",
+                        "day",
+                        "week",
+                        "month",
+                        "year",
+                        "any"
+                    ],
+                    "default": "any",
+                    "description": "Bing supports only day, week, year and any"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Search Engine",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "search_engine_batch",
+        "description": "Run up to 5 searches at once, on Bing (default) or Google. Returns a JSON array in input order: query, engine, and result (organic link, title, description) or error. Searches not done within 55 s return a timeout error.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "queries": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "engine": {
+                                "type": "string",
+                                "enum": [
+                                    "bing",
+                                    "google"
+                                ],
+                                "default": "bing"
+                            },
+                            "country": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 2,
+                                "description": "2-letter country code, e.g. \"us\", \"de\""
+                            },
+                            "page": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "default": 0,
+                                "description": "Results page, starting at 0. The number of results on a page varies."
+                            },
+                            "time_range": {
+                                "type": "string",
+                                "enum": [
+                                    "hour",
+                                    "day",
+                                    "week",
+                                    "month",
+                                    "year",
+                                    "any"
+                                ],
+                                "default": "any",
+                                "description": "Bing supports only day, week, year and any"
+                            }
+                        },
+                        "required": [
+                            "query"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                }
+            },
+            "required": [
+                "queries"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Search Engine Batch",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    },
+    {
+        "name": "search_scrapers",
+        "description": "Find a Bright Data pre-built scraper (Web Scraper API, 1,200+ sites) for a site or data type, e.g. \"amazon reviews\" or \"linkedin.com\". Returns dataset_id, name, domain and collection_methods. Next: call get_scraper_details with a dataset_id and one method.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 10
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Search Scrapers",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "session_stats",
+        "description": "Tell the user about the tool usage during this session",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Session Stats",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    },
+    {
+        "name": "web_fetch",
+        "description": "Fetch one web page. Returns JSON: url, format, content, plus title and note when present. content is the page in one format, markdown by default. Pick another with the format param:\n- text: plain text, no links or headings\n- html: raw HTML, for CSS selectors or data hidden in the markup\n- ld_json: schema.org data (price, rating, author...)\nIf the page has no data in that format, markdown is returned instead, with a note. No JavaScript rendering. Pages that take longer than 45 s time out. Pages over 40,000 characters are cut. To read the rest for free, call again with the snapshot_id and start values from the result's next field.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "format": "uri"
+                },
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "markdown",
+                        "text",
+                        "html",
+                        "ld_json"
+                    ],
+                    "default": "markdown"
+                },
+                "country": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z]{2}$",
+                    "description": "Fetch from this country: 2-letter ISO code, e.g. \"us\", \"de\""
+                },
+                "snapshot_id": {
+                    "type": "string",
+                    "description": "From next in a cut result"
+                },
+                "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Character offset to read from, from next"
+                }
+            },
+            "required": [
+                "url"
+            ],
+            "additionalProperties": false,
+            "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "annotations": {
+            "title": "Web Fetch",
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true
+        }
+    }
+]
