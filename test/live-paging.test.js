@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
-import {unwrap} from '../test-helpers/untrusted.js';
+import {unwrap} from './helpers/untrusted.js';
 
 const token = process.env.BRD_LIVE_TOKEN;
 const repo_root = resolve(dirname(fileURLToPath(import.meta.url)), '..');

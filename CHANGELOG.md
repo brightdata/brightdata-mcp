@@ -2,7 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [5.0.0] - 2026-12-08
+
+### Breaking
+- The server runs on the official MCP TypeScript SDK v2
+  (`@modelcontextprotocol/server` 2.4.0), not fastmcp. It serves the new
+  MCP protocol (2026-07-28) and the current one (2025-11-25) over stdio.
+  Client configs do not change.
+- Node.js 20 or newer is required.
+- zod 4. Tool input schemas are JSON Schema 2020-12. Tool names and
+  arguments do not change.
+- `session_stats` is removed.
+- The `scrape_as_markdown` alias is removed. Use `web_fetch`.
+  `TOOLS=scrape_as_markdown` now enables no tool and logs
+  `matches no tool`.
+
+### Changed
+- The client name sent to Bright Data (`x-mcp-client-name`) is read from
+  each request, not once per process.
+- A client on the 2026-07-28 protocol cannot be asked by the content gate
+  yet. Page content that matches is withheld, as for clients without
+  elicitation.
+
+### Removed
+- Dockerfile (it could not start), smithery.yaml, mcp-evals/,
+  assets/Tools.md and the demo GIFs. examples/README.md is now
+  examples.md.
 
 ### Added
 - `list_marketplace_datasets`, `query_dataset` and `collect_dataset` filter

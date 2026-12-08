@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {safe_error, redact_url_creds} from '../safe_error.js';
+import {safe_error, redact_url_creds} from '../src/safe_error.js';
 
 test('safe_error redacts the token and URL credentials', ()=>{
     const e = new Error('tok-123 failed at wss://cust:pass-1@host:9222');

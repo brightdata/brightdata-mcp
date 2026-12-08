@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Browser_session} from '../browser_session.js';
+import {Browser_session} from '../src/browser/browser_session.js';
 
 // ref_locator is exercised against a stand-in page, so no browser is needed.
 // The stand-in records which selector was asked for and returns it, which is

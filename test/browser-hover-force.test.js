@@ -5,10 +5,18 @@ import {existsSync} from 'node:fs';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import axios from 'axios';
 import {chromium} from 'playwright';
-import {Browser_session} from '../browser_session.js';
-import {tools} from '../browser_tools.js';
+import {Browser_session} from '../src/browser/browser_session.js';
+import {tools} from '../src/browser/browser_tools.js';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {start_stub_server, close_stub_server}
+    from './helpers/stub-server.js';
+
+const repo_root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
+    '..');
 
 const tool = name=>{
     const found = tools.find(t=>t.name==name);
@@ -141,4 +149,52 @@ test('hover_ref and click_ref force act on a real page', {
         await click_ref.execute({ref, element: 'Target', force: true});
         assert.deepEqual(await clicked(), ['cover']);
     });
+});
+
+// Through server.js and SDK v2 with a 2026 client: text results and the
+// screenshot image block. A local Chromium stands in for the Browser API.
+test('browser tools answer through the server, screenshot is an image', {
+    skip: !have_browser && !process.env.CI
+        ? 'no Chromium available; run npx playwright install chromium' : false,
+    timeout: 60000,
+}, async t=>{
+    const profile = await mkdtemp(path.join(tmpdir(), 'bd-server-browser-'));
+    const stub = await start_stub_server();
+    const host = await chromium.launchPersistentContext(profile,
+        {headless: true, args: ['--remote-debugging-port=0']});
+    t.after(async()=>{
+        await host.close();
+        close_stub_server(stub);
+        await rm(profile, {recursive: true, force: true});
+    });
+    const port_file = path.join(profile, 'DevToolsActivePort');
+    for (let i = 0; i<100 && !existsSync(port_file); i++)
+        await new Promise(done=>setTimeout(done, 100));
+    const [port] = (await readFile(port_file, 'utf8')).trim().split('\n');
+    const stub_url = `http://127.0.0.1:${stub.address().port}`;
+    const env = {...process.env, API_TOKEN: 'browser-test-token',
+        __BRD_TEST_STUB_URL: stub_url,
+        __BRD_TEST_CDP_URL: `http://127.0.0.1:${port}`};
+    delete env.GROUPS;
+    delete env.TOOLS;
+    const client = new Client({name: 'browser-test', version: '0'},
+        {versionNegotiation: {mode: {pin: '2026-07-28'}}});
+    t.after(()=>client.close());
+    await client.connect(new StdioClientTransport({cwd: repo_root, env,
+        command: process.execPath,
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
+    const call = (name, args = {})=>client.callTool({name, arguments: args});
+    const text = res=>{
+        assert.ok(!res.isError, res.content[0].text);
+        return res.content[0].text;
+    };
+    assert.match(text(await call('scraping_browser_navigate',
+        {url: stub_url+'/browser-page'})), /Stub page/);
+    assert.match(text(await call('scraping_browser_snapshot')),
+        /Stub button/);
+    const shot = (await call('scraping_browser_screenshot')).content[0];
+    assert.equal(shot.type, 'image');
+    assert.equal(shot.mimeType, 'image/png');
+    assert.equal(Buffer.from(shot.data, 'base64').subarray(1, 4)
+        .toString(), 'PNG');
 });

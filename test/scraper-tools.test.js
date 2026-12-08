@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {scraper_tools, scraper_tool_names, SCRAPER_RULES}
-    from '../scraper_tools.js';
-import {api_error} from '../errors.js';
+    from '../src/scrapers/scraper_tools.js';
+import {api_error} from '../src/errors.js';
 
 const setup = (runner = {})=>{
     const calls = [];

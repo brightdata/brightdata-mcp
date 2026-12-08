@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clean_search_payload, parse_search_response, search_batch,
-    search_request, search_schema, SEARCH_RULES} from '../search_utils.js';
-import {api_error} from '../errors.js';
+    search_request, search_schema, SEARCH_RULES} from '../src/search/search_utils.js';
+import {api_error} from '../src/errors.js';
 
 const to_error = (e, q)=>api_error(e, SEARCH_RULES, q);
 

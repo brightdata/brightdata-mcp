@@ -8,9 +8,9 @@ import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {ElicitRequestSchema} from '@modelcontextprotocol/sdk/types.js';
-import {unwrap} from '../test-helpers/untrusted.js';
+import {unwrap} from './helpers/untrusted.js';
 import {start_stub_server, close_stub_server}
-    from '../test-helpers/stub-server.js';
+    from './helpers/stub-server.js';
 
 const repo_root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const POISONED = 'https://poisoned.example/page';
@@ -43,7 +43,7 @@ async function with_gate({elicitation = true, answer, env: extra = {}} = {}, fn)
     }
     const transport = new StdioClientTransport({
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js'],
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js'],
         cwd: repo_root,
         env,
     });
@@ -126,10 +126,10 @@ test('a clean page is returned untouched and nobody is asked', async()=>{
 
 test('a non-gated tool is unaffected', async()=>{
     await with_gate({}, async({client, recorded})=>{
-        const result = await client.callTool({name: 'session_stats',
-            arguments: {}});
+        const result = await client.callTool({name: 'search_scrapers',
+            arguments: {query: 'amazon'}});
         assert.equal(recorded.length, 0);
-        assert.match(text_of(result), /Tool calls this session:/);
+        assert.match(text_of(result), /Amazon Reviews/);
     });
 });
 

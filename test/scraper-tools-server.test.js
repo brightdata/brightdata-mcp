@@ -5,10 +5,10 @@ import url from 'node:url';
 import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
-import {unwrap} from '../test-helpers/untrusted.js';
+import {unwrap} from './helpers/untrusted.js';
 import {start_stub_server, close_stub_server}
-    from '../test-helpers/stub-server.js';
-import {scraper_tool_names} from '../scraper_tools.js';
+    from './helpers/stub-server.js';
+import {scraper_tool_names} from '../src/scrapers/scraper_tools.js';
 
 const repo_root = resolve(dirname(url.fileURLToPath(import.meta.url)), '..');
 
@@ -31,7 +31,7 @@ test('scraper tools are on by default and run end to end', async t=>{
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     const names = (await client.listTools()).tools.map(x=>x.name);
     for (const name of scraper_tool_names)
         assert.ok(names.includes(name), `${name} listed`);
@@ -65,7 +65,7 @@ const list_tools = async(t, extra_env)=>{
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     return (await client.listTools()).tools.map(x=>x.name);
 };
 
@@ -86,7 +86,7 @@ test('old groups and web_data names turn on the scraper tools', async t=>{
 test('no GROUPS or TOOLS turns on every tool', async t=>{
     const names = await list_tools(t, {GROUPS: '', TOOLS: ''});
     for (const name of ['scraping_browser_navigate', 'web_fetch',
-        'session_stats', 'run_scraper'])
+        'search_scrapers', 'run_scraper'])
     {
         assert.ok(names.includes(name), `${name} listed`);
     }
@@ -109,12 +109,13 @@ test('a TOOLS name that matches no tool is logged', async t=>{
         {capabilities: {tools: {}}});
     const transport = new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath, stderr: 'pipe',
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']});
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']});
     let logs = '';
     transport.stderr.on('data', d=>{ logs += d; });
     t.after(()=>client.close());
     await client.connect(transport);
     await client.listTools();
     const warned = logs.match(/TOOLS: "[^"]+" matches no tool/g);
-    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool']);
+    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool',
+        'TOOLS: "scrape_as_markdown" matches no tool']);
 });

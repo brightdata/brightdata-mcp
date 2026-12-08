@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ask_sophie} from '../sophie_assistant.js';
+import {ask_sophie} from '../src/assistant/sophie_assistant.js';
 
 const make_axios_mock = responses=>{
     const calls = [];

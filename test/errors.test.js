@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ACCOUNT_RULES, DEFAULT_RULES, api_error, describe, read_error, read_record,
-    tool_error} from '../errors.js';
+    tool_error} from '../src/errors.js';
 
 const http = (status, data = '', headers = {})=>Object.assign(
     new Error(`Request failed with status code ${status}`),

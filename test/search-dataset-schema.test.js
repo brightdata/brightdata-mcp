@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DATASET_IDS, dataset_id_schema, metadata_to_fields, FILTER_OPERATORS,
-    filter_schema, DATASET_RULES} from '../search_dataset_schema.js';
-import {api_error} from '../errors.js';
+    filter_schema, DATASET_RULES} from '../src/datasets/search_dataset_schema.js';
+import {api_error} from '../src/errors.js';
 
 test('DATASET_IDS lists the three supported datasets', ()=>{
     assert.deepEqual(DATASET_IDS, [

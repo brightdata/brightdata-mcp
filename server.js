@@ -1,31 +1,33 @@
 #!/usr/bin/env node
 'use strict'; /*jslint node:true es9:true*/
-import {FastMCP, UserError} from 'fastmcp';
+import {McpServer} from '@modelcontextprotocol/server';
+import {serveStdio} from '@modelcontextprotocol/server/stdio';
 import {z} from 'zod';
 import axios from 'axios';
-import {tools as browser_tools} from './browser_tools.js';
-import {BROWSER_RULES} from './browser_rules.js';
-import {gate_page_content, refusal_text} from './content_gate.js';
-import {wrap_untrusted} from './untrusted_content.js';
-import {redact_url_creds, redact_token, safe_error} from './safe_error.js';
-import {GROUPS, resolve_tool} from './tool_groups.js';
-import {create_scraper_catalog} from './scraper_catalog.js';
-import {create_scraper_run} from './scraper_run.js';
-import {scraper_tools, COLLECTION_RULES} from './scraper_tools.js';
-import {business_search_tool} from './business_search.js';
-import {create_marketplace_catalog} from './marketplace_catalog.js';
-import {marketplace_tools, DATASET_NOT_FOUND} from './marketplace_tools.js';
+import {tools as browser_tools} from './src/browser/browser_tools.js';
+import {BROWSER_RULES} from './src/browser/browser_rules.js';
+import {gate_page_content, refusal_text} from './src/safety/content_gate.js';
+import {wrap_untrusted} from './src/safety/untrusted_content.js';
+import {redact_url_creds, redact_token, safe_error} from './src/safe_error.js';
+import {GROUPS, resolve_tool} from './src/tool_groups.js';
+import {create_scraper_catalog} from './src/scrapers/scraper_catalog.js';
+import {create_scraper_run} from './src/scrapers/scraper_run.js';
+import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
+import {business_search_tool} from './src/search/business_search.js';
+import {create_marketplace_catalog} from './src/datasets/marketplace_catalog.js';
+import {marketplace_tools, DATASET_NOT_FOUND} from './src/datasets/marketplace_tools.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
-    from './sophie_assistant.js';
+    from './src/assistant/sophie_assistant.js';
 import {fetch_dataset_id, fetch_formats, output_fields, to_page, FETCH_RULES, page_error,
     batch_pages, batch_cancel_s, ascii_url, with_url, SNAPSHOT_RULES,
-    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './fetch_api.js';
-import {api_error, describe, read_error} from './errors.js';
+    snapshot_id_of, max_page_bytes, max_snapshot_bytes} from './src/fetch/fetch_api.js';
+import {UserError, api_error, describe, read_error} from './src/errors.js';
+import {register} from './src/register.js';
 import {search_schema, search_request, parse_search_response, search_batch,
-    search_batch_s, SEARCH_RULES} from './search_utils.js';
+    search_batch_s, SEARCH_RULES} from './src/search/search_utils.js';
 import {dataset_id_schema, filter_schema, metadata_to_fields, FILTER_OPERATORS,
     DATASET_RULES}
-    from './search_dataset_schema.js';
+    from './src/datasets/search_dataset_schema.js';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
 const package_json = require('./package.json');
@@ -133,16 +135,16 @@ function check_rate_limit(){
     const now = Date.now();
     const window_start = now - rate_limit_config.window;
     
-    debug_stats.call_timestamps = debug_stats.call_timestamps
+    call_timestamps = call_timestamps
         .filter(timestamp=>timestamp>window_start);
-    
-    if (debug_stats.call_timestamps.length>=rate_limit_config.limit)
+
+    if (call_timestamps.length>=rate_limit_config.limit)
     {
         throw Object.assign(new Error(`RATE_LIMIT is `
             +`${rate_limit_config.display}`), {reason: 'call_limit'});
     }
     
-    debug_stats.call_timestamps.push(now);
+    call_timestamps.push(now);
     return true;
 }
 
@@ -198,19 +200,15 @@ const instructions = 'Bright Data tools fetch live web data. For a known '
     +'still running, poll get_scraper_progress, then call '
     +'get_scraper_results.';
 
-let server = new FastMCP({
-    name: 'Bright Data',
-    version: package_json.version,
-    instructions,
-});
-let debug_stats = {tool_calls: {}, session_calls: 0, call_timestamps: []};
+let call_timestamps = [];
 
 const tool_names = new Set();
+const tools = [];
 const addTool = (tool) => {
     tool_names.add(tool.name);
     if (allowed_tools.size>0 && !allowed_tools.has(tool.name))
         return;
-    server.addTool(tool);
+    tools.push(tool);
 };
 
 addTool({
@@ -358,7 +356,7 @@ addTool({
         openWorldHint: true,
         idempotentHint: true,
     },
-    parameters: z.object({url: z.string().url(), format: format_param,
+    parameters: z.object({url: z.url(), format: format_param,
         country: country_param,
         snapshot_id: z.string().optional()
             .describe('From next in a cut result'),
@@ -424,7 +422,7 @@ addTool({
         idempotentHint: true,
     },
     parameters: z.object({
-        urls: z.array(z.string().url()).min(1).max(5),
+        urls: z.array(z.url()).min(1).max(5),
         format: format_param,
         country: country_param,
     }),
@@ -498,7 +496,7 @@ addTool({
             .describe('Number of records to return (max 10, default 10)'),
         sort: z.union([
             z.enum(['default', 'random']),
-            z.array(z.record(z.enum(['asc', 'desc']))),
+            z.array(z.object({}).catchall(z.enum(['asc', 'desc']))),
         ]).optional().describe('Sorting: "default", "random", or a custom '
             +'array like [{"timestamp":"asc"}]. Use "default" or custom '
             +'sort to paginate with search_after.'),
@@ -555,26 +553,6 @@ external_content_tools.add('collect_dataset');
 external_content_tools.add('run_scraper');
 external_content_tools.add('get_scraper_results');
 
-addTool({
-    name: 'session_stats',
-    description: 'Tell the user about the tool usage during this session',
-    annotations: {
-        title: 'Session Stats',
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-        idempotentHint: true,
-    },
-    parameters: z.object({}),
-    execute: tool_fn('session_stats', async()=>{
-        let used_tools = Object.entries(debug_stats.tool_calls);
-        let lines = ['Tool calls this session:'];
-        for (let [name, calls] of used_tools)
-            lines.push(`- ${name} tool: called ${calls} times`);
-        return lines.join('\n');
-    }),
-});
-
 const datasets = [{
     id: 'chatgpt_ai_insights',
     dataset_id: 'gd_m7aof0k82r803d5bjm',
@@ -606,7 +584,7 @@ for (let {dataset_id, id, description, inputs, defaults = {},
     let parameters = {};
     for (let input of inputs)
     {
-        let param_schema = input=='url' ? z.string().url() : z.string();
+        let param_schema = input=='url' ? z.url() : z.string();
         parameters[input] = defaults[input] !== undefined ?
             param_schema.default(defaults[input]) : param_schema;
     }
@@ -709,14 +687,15 @@ for (const name of custom_tools)
 
 console.error('Starting server...');
 
-server.on('connect', (event)=>{
-    const session = event.session;
-    const clientInfo = session.server?.getClientVersion?.();
-    if (clientInfo) 
-        global.mcpClientInfo = clientInfo;
+serveStdio(()=>{
+    const server = new McpServer({name: 'Bright Data',
+        version: package_json.version}, {instructions,
+        capabilities: {tools: {}}});
+    for (const tool of tools)
+        register(server, tool);
+    return server;
 });
 
-server.start({transportType: 'stdio'});
 function error_text(e, rules, vars){
     if (e instanceof UserError)
         return safe_error(e, api_token);
@@ -741,7 +720,7 @@ const hide_typed = (k, v)=>k=='text' || k=='value' ? '[redacted]' : v;
 
 function tool_fn(name, fn, rules = []){
     return async(data, ctx)=>{
-        const clientInfo = global.mcpClientInfo;
+        const clientInfo = ctx.client_info;
         const clientName = clientInfo?.name || 'unknown-client';
         console.error(`[%s] executing (client=%s) %s`, name, clientName,
             JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
@@ -753,14 +732,11 @@ function tool_fn(name, fn, rules = []){
         };
         try {
             check_rate_limit();
-            debug_stats.tool_calls[name] = (debug_stats.tool_calls[name]||0)
-                +1;
-            debug_stats.session_calls++;
             let result = await fn(data, extended_ctx);
             if (page_content_tools.has(name))
             {
                 result = await gate_page_content({name, result,
-                    ctx: extended_ctx, sessions: server.sessions});
+                    ctx: extended_ctx});
                 // a refusal is the server speaking to the agent, not page
                 // content, so it must not be wrapped as untrusted
                 if (result===refusal_text(name))

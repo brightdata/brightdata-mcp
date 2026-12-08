@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Browser_session} from '../browser_session.js';
+import {Browser_session} from '../src/browser/browser_session.js';
 
 const customer = 'hl_canary_customer';
 const password = 'canary-zone-password-should-not-leak';

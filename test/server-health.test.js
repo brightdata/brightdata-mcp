@@ -9,7 +9,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 const test_dir = dirname(fileURLToPath(import.meta.url));
 const repo_root = resolve(test_dir, '..');
 
-test('MCP serves session_stats tool over stdio', async()=>{
+test('MCP serves its tools over stdio', async()=>{
     const env = {
         ...process.env,
         API_TOKEN: 'dummy-token',
@@ -26,14 +26,10 @@ test('MCP serves session_stats tool over stdio', async()=>{
     try {
         await client.connect(transport);
         const tools = await client.listTools();
-        assert.ok(tools.tools.some(tool=>tool.name=='session_stats'),
-            'session_stats tool available');
-        const result = await client.callTool({name: 'session_stats',
-            arguments: {}});
-        const text_block = result.content.find(block=>block.type=='text');
-        assert.ok(text_block, 'session_stats returned text content');
-        assert.match(text_block.text, /Tool calls this session:/,
-            'session_stats responded with usage summary');
+        assert.ok(tools.tools.some(tool=>tool.name=='web_fetch'),
+            'web_fetch tool available');
+        assert.ok(!tools.tools.some(tool=>tool.name=='session_stats'),
+            'session_stats is removed');
     } finally {
         await client.close();
     }

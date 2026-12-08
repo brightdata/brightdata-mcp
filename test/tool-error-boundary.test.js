@@ -6,7 +6,7 @@ import {dirname, resolve} from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {start_stub_server, close_stub_server}
-    from '../test-helpers/stub-server.js';
+    from './helpers/stub-server.js';
 
 const test_dir = dirname(fileURLToPath(import.meta.url));
 const repo_root = resolve(test_dir, '..');
@@ -30,7 +30,7 @@ test('tool_fn error boundary sanitizes a single-tool failure whose '
             {capabilities: {tools: {}}});
         const transport = new StdioClientTransport({
             command: process.execPath,
-            args: ['--import', './test-helpers/redirect-api.mjs',
+            args: ['--import', './test/helpers/redirect-api.mjs',
                 'server.js'],
             cwd: repo_root,
             env,
@@ -92,7 +92,7 @@ test('tool_fn error boundary sanitizes a single-tool failure whose '
             {capabilities: {tools: {}}});
         const transport = new StdioClientTransport({
             command: process.execPath,
-            args: ['--import', './test-helpers/redirect-api.mjs',
+            args: ['--import', './test/helpers/redirect-api.mjs',
                 'server.js'],
             cwd: repo_root,
             env,
@@ -157,7 +157,7 @@ test('tool_fn caps a long upstream error body', async t=>{
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     const res = await client.callTool({name: 'web_fetch',
         arguments: {url: 'https://long-error.example/'}});
     const text = res.content.find(b=>b.type=='text').text;
@@ -179,7 +179,7 @@ test('tool errors and logs never carry URL credentials', async t=>{
         {capabilities: {tools: {}}});
     const transport = new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath, stderr: 'pipe',
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']});
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']});
     let logs = '';
     transport.stderr.on('data', d=>{ logs += d; });
     t.after(()=>client.close());
@@ -206,7 +206,7 @@ test('a usage limit names both causes', async t=>{
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     const res = await client.callTool({name: 'web_fetch',
         arguments: {url: 'https://quota.example/'}});
     const text = res.content.find(b=>b.type=='text').text;
@@ -228,7 +228,7 @@ test('Bright Data error details are not marked as untrusted site text',
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     const res = await client.callTool({name: 'search_engine',
         arguments: {query: 'bad.example'}});
     const text = res.content.find(b=>b.type=='text').text;
@@ -251,9 +251,10 @@ test('the RATE_LIMIT cap is a titled error, not "execution failed"',
     t.after(()=>client.close());
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']}));
-    await client.callTool({name: 'session_stats', arguments: {}});
-    const res = await client.callTool({name: 'session_stats', arguments: {}});
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
+    await client.callTool({name: 'search_scrapers', arguments: {query: 'x'}});
+    const res = await client.callTool({name: 'search_scrapers',
+        arguments: {query: 'x'}});
     assert.equal(res.isError, true);
     assert.equal(res.content[0].text, 'Call limit reached: This MCP '
         +'server\'s RATE_LIMIT setting allows no more tool calls right now. '
@@ -273,12 +274,12 @@ test('browser tools count toward RATE_LIMIT and typed text is not logged',
         {capabilities: {tools: {}}});
     const transport = new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath, stderr: 'pipe',
-        args: ['--import', './test-helpers/redirect-api.mjs', 'server.js']});
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']});
     let logs = '';
     transport.stderr.on('data', d=>{ logs += d; });
     t.after(()=>client.close());
     await client.connect(transport);
-    await client.callTool({name: 'session_stats', arguments: {}});
+    await client.callTool({name: 'search_scrapers', arguments: {query: 'x'}});
     const res = await client.callTool({name: 'scraping_browser_type_ref',
         arguments: {ref: '1', element: 'password box',
             text: 'typed-secret-canary'}});

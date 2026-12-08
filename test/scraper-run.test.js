@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {create_scraper_run, strip_nulls} from '../scraper_run.js';
+import {create_scraper_run, strip_nulls} from '../src/scrapers/scraper_run.js';
 
 const send = (res, code, body)=>{
     res.writeHead(code, {'Content-Type': 'application/json'});
