@@ -28,6 +28,10 @@ All notable changes to this project will be documented in this file.
   the list can't be read, the query runs unchecked, as before.
 - `query_dataset` and `search_dataset` say more firmly to call
   `list_dataset_fields` first instead of guessing field names.
+- `list_marketplace_datasets` requires search words and ranks matches
+  like `search_scrapers`: more matching words first, 10 by default
+  (`limit` up to 50), and `total` still counts all matches.
+  `refresh: true` reloads the dataset list in the same call.
 - `collect_dataset` treats only the job statuses Bright Data documents
   (`scheduled`, `building`) as running; any other status is reported as
   unexpected. A 422 counts as "no match" only with the documented text.

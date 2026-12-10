@@ -140,20 +140,29 @@ export function marketplace_tools({catalog, tool_fn, headers, request,
     return [{
         name: 'list_marketplace_datasets',
         description: 'Find a Bright Data Marketplace dataset for '
-            +'query_dataset. '+not_live+' Returns dataset_id, name and size '
-            +`(number of records), at most ${LIST_MAX} matches. Next: `
-            +'list_dataset_fields, then query_dataset.',
+            +'query_dataset. '+not_live+' Search by a site\'s name (e.g. '
+            +'amazon, tiktok) to see its datasets, or by what you need (e.g. '
+            +'hotel listings). Returns dataset_id, name and size, best '
+            +'matches first, with the total. Next: list_dataset_fields, then '
+            +'query_dataset.',
         annotations: {title: 'List Marketplace Datasets', readOnlyHint: true,
             destructiveHint: false, openWorldHint: false,
             idempotentHint: true},
-        parameters: z.object({search: z.string().optional()
-            .describe('Words that must all appear in the dataset name or '
-                +'id, e.g. "amazon reviews".')}),
-        execute: tool_fn('list_marketplace_datasets', async({search}, ctx)=>{
+        parameters: z.object({
+            search: z.string().trim().min(1)
+                .describe('Words to find in the dataset name or id; more '
+                    +'matches rank higher.'),
+            limit: z.number().int().min(1).max(LIST_MAX).optional()
+                .default(10),
+            refresh: z.boolean().optional().describe('Reload the list first, '
+                +'only if a dataset seems missing.'),
+        }),
+        execute: tool_fn('list_marketplace_datasets', async({search, limit,
+            refresh}, ctx)=>{
             const found = await catalog.search(search,
-                headers(ctx, 'list_marketplace_datasets'));
+                headers(ctx, 'list_marketplace_datasets'), {force: refresh});
             return JSON.stringify({total: found.length,
-                datasets: found.slice(0, LIST_MAX)});
+                datasets: found.slice(0, limit)});
         }, DATASET_RULES),
     }, {
         name: 'query_dataset',

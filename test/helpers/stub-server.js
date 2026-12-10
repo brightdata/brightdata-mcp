@@ -104,6 +104,8 @@ export function start_stub_server(){
                 }
                 if (req.method=='GET' && req.url=='/datasets/list')
                 {
+                    observed_requests.push({url: req.url,
+                        headers: req.headers});
                     res.writeHead(200, {'Content-Type': 'application/json'});
                     res.end(JSON.stringify([
                         {id: 'gd_amz', name: 'Amazon products', size: 900},

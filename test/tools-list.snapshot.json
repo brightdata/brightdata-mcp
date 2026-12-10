@@ -297,15 +297,29 @@
     },
     {
         "name": "list_marketplace_datasets",
-        "description": "Find a Bright Data Marketplace dataset for query_dataset. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Returns dataset_id, name and size (number of records), at most 50 matches. Next: list_dataset_fields, then query_dataset.",
+        "description": "Find a Bright Data Marketplace dataset for query_dataset. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Search by a site's name (e.g. amazon, tiktok) to see its datasets, or by what you need (e.g. hotel listings). Returns dataset_id, name and size, best matches first, with the total. Next: list_dataset_fields, then query_dataset.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "search": {
-                    "description": "Words that must all appear in the dataset name or id, e.g. \"amazon reviews\".",
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Words to find in the dataset name or id; more matches rank higher."
+                },
+                "limit": {
+                    "default": 10,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                },
+                "refresh": {
+                    "description": "Reload the list first, only if a dataset seems missing.",
+                    "type": "boolean"
                 }
             },
+            "required": [
+                "search"
+            ],
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
