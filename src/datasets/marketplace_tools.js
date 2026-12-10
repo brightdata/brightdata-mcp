@@ -1,12 +1,13 @@
 'use strict'; /*jslint node:true es9:true*/
 import {z} from 'zod';
-import {DATASET_IDS, DATASET_RULES, filter_schema, FILTER_OPERATORS}
-    from './search_dataset_schema.js';
+import {DATASET_IDS, DATASET_RULES, filter_schema, FILTER_OPERATORS,
+    field_types} from './search_dataset_schema.js';
 import {start_query, collect_query} from './marketplace_query.js';
 
 const API_URL = 'https://api.brightdata.com';
 // one hard stop per call, under the 60 s most MCP clients wait for one
 const CALL_MS = 55*1000;
+const DAY_MS = 24*60*60*1000;
 const MAX_BYTES = 10*1024*1024;
 const LIST_MAX = 50;
 const enc = encodeURIComponent;
@@ -20,6 +21,13 @@ const FIELDS_RULE = {reason: 'unknown_fields', title: 'Fields not found',
     what: 'None of the requested fields exist in this dataset',
     todo: 'Call list_dataset_fields for valid names, then call again with '
         +'those fields or without fields.'};
+
+const UNKNOWN_NAMES_RULE = {reason: 'unknown_names',
+    title: 'Unknown field names',
+    what: 'Dataset {dataset_id} has no field with the names in Details; '
+        +'nothing was billed',
+    todo: 'Call list_dataset_fields for the names, then call again. For a '
+        +'field seen in records but not listed, leave fields out.'};
 
 const TOO_LARGE_RULE = {kind: 'too_large', title: 'Records too large',
     what: 'The records are over 10 MB',
@@ -36,7 +44,7 @@ const QUERY_RULES = [
         what: 'The dataset filter API allows 5 calls per minute, 120 per '
             +'hour and 25 running jobs per dataset',
         todo: 'Wait a minute, then retry.'},
-    FIELDS_RULE, TOO_LARGE_RULE, ...DATASET_RULES,
+    UNKNOWN_NAMES_RULE, FIELDS_RULE, TOO_LARGE_RULE, ...DATASET_RULES,
 ];
 
 export const COLLECT_RULES = [
@@ -91,7 +99,7 @@ const not_live = 'Records are pre-collected, not live; for current data use '
 const fields = z.array(z.string()).optional();
 
 export function marketplace_tools({catalog, tool_fn, headers, request,
-    call_ms = CALL_MS}){
+    call_ms = CALL_MS, fields_ttl_ms = DAY_MS, now = Date.now}){
     // the call's deadline and the client's cancel stop every request in it
     const begin = ctx=>{
         const timer = AbortSignal.timeout(call_ms);
@@ -101,6 +109,34 @@ export function marketplace_tools({catalog, tool_fn, headers, request,
     const call = (ctx, name, signal, config)=>request({...config, signal,
         headers: {...headers(ctx, name), ...config.headers}});
     const json = {'Content-Type': 'application/json'};
+    // field lists by dataset_id; a cache, not session state
+    const field_lists = new Map();
+    // fresh skips the cache, but one call reads a list at most once
+    const read_types = (ctx, signal)=>{
+        const read = new Set();
+        return async(dataset_id, {fresh} = {})=>{
+            const hit = field_lists.get(dataset_id);
+            if (hit && (read.has(dataset_id)
+                || !fresh && now()-hit.at<fields_ttl_ms))
+            {
+                return hit.types;
+            }
+            read.add(dataset_id);
+            try {
+                const types = field_types((await call(ctx, 'query_dataset',
+                    signal, {method: 'GET', url: `${API_URL}/datasets/`
+                        +`${enc(dataset_id)}/metadata`})).data);
+                if (types)
+                    field_lists.set(dataset_id, {types, at: now()});
+                return types;
+            } catch(e){
+                // a cancelled call stops; any other failure skips the check
+                if (signal.aborted)
+                    throw e;
+                return null;
+            }
+        };
+    };
     return [{
         name: 'list_marketplace_datasets',
         description: 'Find a Bright Data Marketplace dataset for '
@@ -124,8 +160,9 @@ export function marketplace_tools({catalog, tool_fn, headers, request,
         description: 'Find records in a Bright Data Marketplace dataset by '
             +'exact filters on its fields. '+not_live+' Each record is '
             +'billed, and the filter API allows 5 calls per minute.\n'
-            +'Call list_marketplace_datasets for a dataset_id, then '
-            +'list_dataset_fields for field names.\n'
+            +'Required first: list_marketplace_datasets for a dataset_id, '
+            +'then list_dataset_fields for its field names; don\'t guess '
+            +'them.\n'
             +'A filter is a tree: a group {operator:"and"|"or", '
             +'filters:[...]} or a leaf {name, value, operator}. Max nesting '
             +'depth 3.\n'
@@ -155,6 +192,7 @@ export function marketplace_tools({catalog, tool_fn, headers, request,
         execute: tool_fn('query_dataset', async(args, ctx)=>{
             const {signal} = begin(ctx);
             return JSON.stringify(await start_query({...args,
+                field_types: read_types(ctx, signal),
                 is_searchable: id=>DATASET_IDS.includes(id),
                 // search_after needs a sort, so every call sends one
                 sync_search: async({dataset_id, filter, size, search_after})=>

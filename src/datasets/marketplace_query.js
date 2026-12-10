@@ -10,9 +10,10 @@ const HAND_OFF_MS = 5*60*1000;
 // the statuses Bright Data documents for a job still running
 const RUNNING = new Set(['scheduled', 'building']);
 // A full LinkedIn profile is 6K-27K characters, so 1 fits a page; chosen
-// fields are small, so up to search_dataset's 10
+// simple values are small, so up to search_dataset's 10
 const PROFILES_ALL_FIELDS = 1;
 const PROFILES_CHOSEN_FIELDS = 10;
+const SIMPLE_TYPES = new Set(['text', 'number', 'boolean', 'url', 'price']);
 
 const failure = (message, reason)=>Object.assign(new Error(message),
     {reason});
@@ -35,6 +36,27 @@ export function default_trim(records, fields){
 
 const field_names = records=>[...new Set(records
     .flatMap(r=>Object.keys(r||{})))];
+
+// a filter leaf names a field; a.b is checked by its top-level part a
+const filter_names = node=>node?.filters
+    ? node.filters.flatMap(filter_names)
+    : typeof node?.name=='string' ? [node.name.split('.')[0]] : [];
+
+export function unknown_names({fields, filter}, types){
+    const missing = names=>[...new Set(names)].filter(n=>!types.has(n));
+    const bad = {fields: missing(fields||[]),
+        filter: missing(filter_names(filter))};
+    return bad.fields.length || bad.filter.length ? bad : null;
+}
+
+export function profiles_per_call(fields, types){
+    if (!fields?.length)
+        return PROFILES_ALL_FIELDS;
+    if (!types) // no field list: trust that chosen fields are small
+        return PROFILES_CHOSEN_FIELDS;
+    return fields.every(f=>SIMPLE_TYPES.has(types.get(f)))
+        ? PROFILES_CHOSEN_FIELDS : PROFILES_ALL_FIELDS;
+}
 
 // the docs' reply to a filter that matches nothing; other 422s are errors
 const no_match = e=>{
@@ -133,12 +155,27 @@ const complete = (dataset_id, records, {start = 0, snapshot_id, fields,
 };
 
 export async function start_query({dataset_id, filter, records_limit, fields,
-    search_after, is_searchable, sync_search, create, trim = default_trim}){
+    search_after, is_searchable, sync_search, create, trim = default_trim,
+    field_types = async()=>null}){
+    let types = await field_types(dataset_id);
+    let bad = types && unknown_names({fields, filter}, types);
+    // a cached list may be old: refuse only after a fresh read
+    if (bad)
+    {
+        types = await field_types(dataset_id, {fresh: true});
+        bad = types && unknown_names({fields, filter}, types);
+    }
+    if (bad)
+    {
+        throw failure([bad.fields.length && `fields: ${bad.fields.join(', ')}`,
+            bad.filter.length && `filter: ${bad.filter.join(', ')}`]
+            .filter(Boolean).join('; '), 'unknown_names');
+    }
     if (is_searchable(dataset_id))
     {
         // a paid profile is never cut, so these records skip the pager
-        const size = Math.min(records_limit, fields?.length
-            ? PROFILES_CHOSEN_FIELDS : PROFILES_ALL_FIELDS);
+        const size = Math.min(records_limit,
+            profiles_per_call(fields, types));
         const {hits = [], total_hits, search_after: marker} =
             await sync_search({dataset_id, filter, size, search_after});
         const records = trim(hits, fields);

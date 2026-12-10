@@ -216,8 +216,19 @@ export function start_stub_server(){
                 if (req.method=='GET' && req.url.startsWith('/datasets/')
                     && req.url.endsWith('/metadata'))
                 {
-                    observed_requests.push({headers: req.headers,
-                        body: null});
+                    observed_requests.push({url: req.url,
+                        headers: req.headers, body: null});
+                    // a field list as Bright Data shapes it, for one id only
+                    if (req.url=='/datasets/gd_fields/metadata')
+                    {
+                        res.writeHead(200,
+                            {'Content-Type': 'application/json'});
+                        res.end(JSON.stringify({id: 'gd_fields', fields: {
+                            price: {type: 'price', active: true},
+                            title: {type: 'text', active: true},
+                            old_rank: {type: 'number', active: false}}}));
+                        return;
+                    }
                     res.writeHead(400, {'Content-Type': 'application/json'});
                     res.end(JSON.stringify({error: 'dataset not found'}));
                     return;

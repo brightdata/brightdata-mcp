@@ -1,7 +1,8 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {start_query, collect_query, default_trim, record_pages, page_at}
+import {start_query, collect_query, default_trim, record_pages, page_at,
+    unknown_names, profiles_per_call}
     from '../src/datasets/marketplace_query.js';
 import {max_chars} from '../src/fetch/fetch_api.js';
 
@@ -115,6 +116,110 @@ test('start_query continues LinkedIn with search_after until enough',
         {hits: Array(10).fill(REC), total_hits: 90, search_after: ['m6']});
     assert.deepEqual(more.next, {dataset_id: 'gd_linkedin', filter,
         fields: ['name'], records_limit: 2, search_after: ['m6']});
+});
+
+const TYPES = new Map([['name', 'text'], ['city', 'text'],
+    ['followers', 'number'], ['experience', 'array'],
+    ['current_company', 'object'], ['odd', undefined]]);
+
+test('unknown_names finds names in fields and in every filter leaf', ()=>{
+    const filter = {operator: 'and', filters: [
+        {name: 'name', operator: '=', value: 'x'},
+        {operator: 'or', filters: [
+            {name: 'citty', operator: '=', value: 'y'},
+            {name: 'experience.title', operator: 'includes', value: 'z'},
+            {name: 'skills.name', operator: 'includes', value: 'z'},
+            {name: 'citty', operator: '!=', value: 'w'},
+        ]},
+    ]};
+    assert.deepEqual(unknown_names({fields: ['name', 'nmae', 'nmae'],
+        filter}, TYPES), {fields: ['nmae'], filter: ['citty', 'skills']});
+    assert.equal(unknown_names({fields: ['name', 'odd'],
+        filter: {name: 'current_company.name', operator: '=', value: 'a'}},
+        TYPES), null, 'a.b is checked by a; a typeless field is known');
+    assert.deepEqual(unknown_names({fields: ['experience.title']}, TYPES),
+        {fields: ['experience.title'], filter: []}, 'fields are whole keys');
+});
+
+test('profiles_per_call allows 10 only for simple chosen fields', ()=>{
+    assert.equal(profiles_per_call(undefined, TYPES), 1);
+    assert.equal(profiles_per_call([], TYPES), 1);
+    assert.equal(profiles_per_call(['name', 'followers'], TYPES), 10);
+    for (const big of ['experience', 'current_company', 'odd'])
+        assert.equal(profiles_per_call(['name', big], TYPES), 1, big);
+    assert.equal(profiles_per_call(['name'], null), 10,
+        'no field list: as before');
+});
+
+test('start_query refuses unknown names before any billed request',
+    async()=>{
+    const reads = [];
+    const run = dataset_id=>start_query({dataset_id, records_limit: 5,
+        fields: ['nmae'], filter: {name: 'citty', operator: '=', value: 1},
+        is_searchable: id=>id=='gd_linkedin',
+        field_types: async(id, opt)=>{ reads.push(opt?.fresh||false);
+            return TYPES; },
+        sync_search: async()=>{ throw new Error('must not search'); },
+        create: async()=>{ throw new Error('must not start a job'); }});
+    for (const id of ['gd_linkedin', 'gd_amz'])
+    {
+        await assert.rejects(run(id), e=>e.reason=='unknown_names'
+            && e.message=='fields: nmae; filter: citty');
+    }
+    assert.deepEqual(reads, [false, true, false, true],
+        'one fresh read before each refusal');
+});
+
+test('start_query trusts a fresh list over a stale one', async()=>{
+    const stale = new Map([['name', 'text']]);
+    const fresh = new Map([...stale, ['new_field', 'text']]);
+    const out = await start_query({dataset_id: 'gd_amz', records_limit: 5,
+        fields: ['new_field'], filter: {name: 'name', operator: '=', value: 1},
+        is_searchable: ()=>false, create: async()=>'snap_new',
+        field_types: async(id, opt)=>opt?.fresh ? fresh : stale});
+    assert.equal(out.snapshot_id, 'snap_new');
+});
+
+test('start_query checks nothing when the field list is unreadable',
+    async()=>{
+    let reads = 0;
+    const out = await start_query({dataset_id: 'gd_amz', records_limit: 5,
+        fields: ['anything'], filter: {name: 'x', operator: '=', value: 1},
+        is_searchable: ()=>false, create: async()=>'snap_ok',
+        field_types: async()=>{ reads++; return null; }});
+    assert.equal(out.snapshot_id, 'snap_ok');
+    assert.equal(reads, 1, 'no second read for a list that failed');
+});
+
+test('start_query sizes LinkedIn calls by the chosen fields\' types',
+    async()=>{
+    const sizes = [];
+    const run = (records_limit, fields)=>start_query({
+        dataset_id: 'gd_linkedin', records_limit, fields,
+        filter: {name: 'followers', operator: '>', value: 500},
+        is_searchable: ()=>true, field_types: async()=>TYPES,
+        sync_search: async({size})=>{ sizes.push(size);
+            return {hits: [], total_hits: 0}; }});
+    await run(25, ['name', 'city']);
+    await run(4, ['name', 'city']);
+    await run(25, ['name', 'experience']);
+    await run(25);
+    assert.deepEqual(sizes, [10, 4, 1, 1]);
+});
+
+test('a LinkedIn next passes the check and continues', async()=>{
+    const filter = {name: 'followers', operator: '>', value: 500};
+    let sent;
+    const run = args=>start_query({filter, is_searchable: ()=>true,
+        field_types: async()=>TYPES,
+        sync_search: async a=>{ sent = a;
+            return {hits: Array(a.size).fill(REC), total_hits: 90,
+                search_after: ['m1']}; }, ...args});
+    const first = await run({dataset_id: 'gd_linkedin', records_limit: 12,
+        fields: ['name', 'city']});
+    const second = await run(first.next);
+    assert.deepEqual(sent.search_after, ['m1']);
+    assert.equal(second.records_returned, 2);
 });
 
 test('start_query: the documented "no match" 422 is 0 records', async()=>{

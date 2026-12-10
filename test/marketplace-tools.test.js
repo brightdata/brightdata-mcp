@@ -173,6 +173,45 @@ test('next carries the fields chosen in query_dataset', async t=>{
 });
 
 // the server speaks here, so the text is not wrapped as untrusted data
+test('unknown field names are refused before anything is billed',
+    async t=>{
+    const {stub, call} = await connect(t);
+    const count = url=>stub.observed_requests.filter(r=>r.url==url).length;
+    const metadata = ()=>count('/datasets/gd_fields/metadata');
+    const res = await call('query_dataset', {dataset_id: 'gd_fields',
+        filter: {name: 'prise', operator: '<', value: 30}, records_limit: 5,
+        fields: ['price', 'titel']});
+    assert.ok(res.error);
+    assert.match(res.text, new RegExp('^Unknown field names: Dataset '
+        +'gd_fields has no field .*nothing was billed\\. Call '
+        +'list_dataset_fields.* Details: fields: titel; filter: prise$'));
+    assert.equal(count('/datasets/filter'), 0, 'no job started');
+    assert.equal(metadata(), 1, 'a fresh list is read once per call');
+    // known names, an inactive one included, start the job
+    for (const fields of [['price', 'title'], ['old_rank']])
+    {
+        const ok = await call('query_dataset', {dataset_id: 'gd_fields',
+            filter, records_limit: 5, fields});
+        assert.equal(ok.data.status, 'pending');
+    }
+    assert.equal(count('/datasets/filter'), 2);
+    assert.equal(metadata(), 1, 'the list is cached');
+    // a cached list re-reads once before refusing
+    await call('query_dataset', {dataset_id: 'gd_fields', filter,
+        records_limit: 5, fields: ['titel']});
+    assert.equal(metadata(), 2);
+    assert.equal(count('/datasets/filter'), 2);
+});
+
+test('a dataset whose field list fails is queried unchecked', async t=>{
+    const {stub, call} = await connect(t);
+    const res = await call('query_dataset', {dataset_id: 'gd_amz', filter,
+        records_limit: 5, fields: ['anything']});
+    assert.equal(res.data.status, 'pending');
+    assert.ok(stub.observed_requests.some(r=>
+        r.url=='/datasets/gd_amz/metadata'), 'the list was tried');
+});
+
 test('a long job is handed over, a timed-out one explained', async t=>{
     const {call} = await connect(t);
     const slow = await call('collect_dataset', {snapshot_id: 's_slow'});
