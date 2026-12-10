@@ -50,6 +50,12 @@ export const COLLECT_RULES = [
         todo: 'Stop calling collect_dataset now. Give the user the '
             +'snapshot_id: collect_dataset can get the records once the job '
             +'is done, for up to 14 days.'},
+    {reason: 'no_start_time', title: 'Query still running',
+        what: 'Bright Data reports query {snapshot_id} as running but not '
+            +'when it started',
+        todo: 'Stop calling collect_dataset now. Give the user the '
+            +'snapshot_id: collect_dataset can get the records once the job '
+            +'is done, for up to 14 days.'},
     {reason: 'unknown_status', title: 'Unexpected job status',
         what: 'Bright Data reports a status this tool doesn\'t know for '
             +'query {snapshot_id}',

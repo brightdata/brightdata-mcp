@@ -7,9 +7,8 @@ import {max_chars} from '../fetch/fetch_api.js';
 // A reply that isn't the last carries next. IO is injected for unit tests.
 
 const HAND_OFF_MS = 5*60*1000;
-// Bright Data documents scheduled and building; the scraper API's running and
-// starting are kept in case they appear here too
-const RUNNING = new Set(['scheduled', 'building', 'running', 'starting']);
+// the statuses Bright Data documents for a job still running
+const RUNNING = new Set(['scheduled', 'building']);
 // A full LinkedIn profile is 6K-27K characters, so 1 fits a page; chosen
 // fields are small, so up to search_dataset's 10
 const PROFILES_ALL_FIELDS = 1;
@@ -40,8 +39,7 @@ const field_names = records=>[...new Set(records
 // the docs' reply to a filter that matches nothing; other 422s are errors
 const no_match = e=>{
     const {status, details} = read_error(e);
-    return status==422 && /did not match any records|matched 0 records/i
-        .test(details);
+    return status==422 && /did not match any records/i.test(details);
 };
 
 const num = n=>n.toLocaleString('en-US');
@@ -250,6 +248,12 @@ export async function collect_query({snapshot_id, fields, start = 0,
             // only a job still running is handed over, not a finished one
             // whose file is being prepared
             const ran_ms = now()-Date.parse(info.created);
+            // with no start time the age is unknown: hand over, don't loop
+            if (Number.isNaN(ran_ms))
+            {
+                throw failure(`status "${status}", no created time`,
+                    'no_start_time');
+            }
             if (ran_ms>HAND_OFF_MS)
             {
                 throw failure(`running for ${Math.floor(ran_ms/60000)} `

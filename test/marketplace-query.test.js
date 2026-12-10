@@ -131,7 +131,8 @@ test('start_query: the documented "no match" 422 is 0 records', async()=>{
 test('start_query passes other API errors on, other 422s included',
     async()=>{
     for (const [status, data] of [[402, {}], [422, {}],
-        [422, {error: 'Unprocessable filter'}]])
+        [422, {error: 'Unprocessable filter'}],
+        [422, {error: 'Filter matched 0 records'}]])
     {
         await assert.rejects(start_query({
             dataset_id: 'gd_x', filter: {}, records_limit: 5,
@@ -165,7 +166,7 @@ test('collect_query returns records once the job is ready', async()=>{
     let polls = 0;
     const out = await collect_query({
         snapshot_id: 'snap_1', now: clock.now, sleep: clock.sleep,
-        poll: async()=>(++polls<2 ? {status: 'running'}
+        poll: async()=>(++polls<2 ? {status: 'building', created: CREATED}
             : {status: 'ready', dataset_id: 'gd_x'}),
         download: async()=>[REC, REC],
     });
@@ -179,7 +180,7 @@ test('collect_query reports pending (not an error) after wait_seconds',
     const out = await collect_query({
         snapshot_id: 'snap_2', wait_seconds: 6, poll_interval_ms: 3000,
         now: clock.now, sleep: clock.sleep,
-        poll: async()=>({status: 'building'}),
+        poll: async()=>({status: 'building', created: CREATED}),
         download: async()=>{ throw new Error('must not download'); },
     });
     assert.equal(out.status, 'pending');
@@ -196,7 +197,7 @@ test('collect_query counts the time its API calls take', async()=>{
         snapshot_id: 'snap_3', wait_seconds: 10, poll_interval_ms: 1000,
         now: clock.now, sleep: clock.sleep,
         poll: async()=>{ polls++; clock.ms += 4000;
-            return {status: 'building'}; },
+            return {status: 'building', created: CREATED}; },
         download: async()=>[],
     });
     // 4 s polls: at 0, 5 and 10 s, so done by 14 s, not after 10 polls
@@ -209,7 +210,8 @@ test('collect_query with wait_seconds 0 checks once', async()=>{
     const out = await collect_query({
         snapshot_id: 'snap_4', wait_seconds: 0,
         now: clock.now, sleep: clock.sleep,
-        poll: async()=>({status: 'scheduled'}), download: async()=>[],
+        poll: async()=>({status: 'scheduled', created: CREATED}),
+        download: async()=>[],
     });
     assert.equal(out.status, 'pending');
     assert.equal(clock.sleeps, 0);
@@ -370,6 +372,31 @@ test('collect_query reports a status it does not know', async()=>{
             download: async()=>{ throw new Error('must not download'); },
         }), e=>e.reason=='unknown_status' && e.message==message);
     }
+});
+
+// only the statuses Bright Data documents count as running
+test('collect_query treats undocumented statuses as unknown', async()=>{
+    for (const status of ['running', 'starting'])
+    {
+        await assert.rejects(collect_query({
+            snapshot_id: 'snap_14', sleep: async()=>{},
+            poll: async()=>({status, created: CREATED}),
+            download: async()=>{ throw new Error('must not download'); },
+        }), e=>e.reason=='unknown_status');
+    }
+});
+
+// with no start time the job can't be aged, so it is handed over at once
+test('collect_query hands over a running job with no created time',
+    async()=>{
+    const clock = fake_clock();
+    await assert.rejects(collect_query({
+        snapshot_id: 'snap_15', now: clock.now, sleep: clock.sleep,
+        poll: async()=>({status: 'building'}),
+        download: async()=>{ throw new Error('must not download'); },
+    }), e=>e.reason=='no_start_time'
+        && e.message=='status "building", no created time');
+    assert.equal(clock.sleeps, 0);
 });
 
 // 0 records means "nothing matched", so an empty download can't pass as it

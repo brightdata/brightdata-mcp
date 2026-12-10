@@ -20,10 +20,15 @@ All notable changes to this project will be documented in this file.
   to 10 when `fields` are given, and continue with `search_after` from
   `next` instead of repeating the search, so profiles already returned are
   not requested again.
+- `collect_dataset` treats only the job statuses Bright Data documents
+  (`scheduled`, `building`) as running; any other status is reported as
+  unexpected. A 422 counts as "no match" only with the documented text.
 
 ### Fixed
 - A finished job whose file was still being prepared after 5 minutes was
   handed to the user as still running.
+- A running job whose status has no start time is handed to the user
+  instead of being polled without end.
 
 ### Removed
 - The temporary records file (`records_file`) for large results.

@@ -8,7 +8,9 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {unwrap} from './helpers/untrusted.js';
 import {start_stub_server, close_stub_server}
     from './helpers/stub-server.js';
-import {marketplace_tools} from '../src/datasets/marketplace_tools.js';
+import {marketplace_tools, COLLECT_RULES}
+    from '../src/datasets/marketplace_tools.js';
+import {describe as describe_error} from '../src/errors.js';
 
 const repo_root = resolve(dirname(url.fileURLToPath(import.meta.url)), '..');
 const marketplace = ['list_marketplace_datasets', 'query_dataset',
@@ -310,4 +312,15 @@ test('a client cancel stops the request', async()=>{
     cancel.abort();
     await assert.rejects(collect.execute({snapshot_id: 's'},
         {signal: cancel.signal}), /canceled/);
+});
+
+// the hand-over text must not claim 5 minutes when no start time is known
+test('a job with no start time is handed over without a made-up age', ()=>{
+    assert.equal(describe_error({reason: 'no_start_time',
+        details: 'status "building", no created time'}, COLLECT_RULES,
+        {snapshot_id: 's_x'}), 'Query still running: Bright Data reports '
+        +'query s_x as running but not when it started. Stop calling '
+        +'collect_dataset now. Give the user the snapshot_id: '
+        +'collect_dataset can get the records once the job is done, for up '
+        +'to 14 days. Details: status "building", no created time');
 });
