@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- `collect_dataset` pages results over 40,000 characters with `start` and
+  `next`, like `web_fetch`, instead of saving them to a file. Parts end
+  between records; only a record larger than one part is split, as
+  `record_part` text. A later part downloads the snapshot again, at no
+  cost, and skips the status check.
+- Every reply that isn't the last carries `next`, the arguments of the next
+  call, fields included. The server no longer remembers the fields of a
+  query; `collect_dataset` uses only the `fields` it is given.
+- Each `query_dataset` and `collect_dataset` call stops within 55 seconds,
+  and a client's cancel stops it too. A `collect_dataset` call that runs
+  out of time returns `next`. The 30-second timeout per request is gone.
+- The 3 LinkedIn datasets return 1 profile per `query_dataset` call, or up
+  to 10 when every chosen field is a simple value (text, number, boolean,
+  URL or price), and continue with `search_after` from `next` instead of
+  repeating the search, so profiles already returned are not requested
+  again.
+- `query_dataset` checks the names in `fields` and in the filter against
+  the dataset's field list (the one `list_dataset_fields` shows) before
+  any billed request, and refuses unknown names at no cost. The list is
+  kept for a day; a refusal is always checked against a fresh copy. If
+  the list can't be read, the query runs unchecked, as before.
+- `query_dataset` and `search_dataset` say more firmly to call
+  `list_dataset_fields` first instead of guessing field names.
+- `list_marketplace_datasets` requires search words and ranks matches
+  like `search_scrapers`: more matching words first, 10 by default
+  (`limit` up to 50), and `total` still counts all matches.
+  `refresh: true` reloads the dataset list in the same call.
+- `collect_dataset` treats only the job statuses Bright Data documents
+  (`scheduled`, `building`) as running; any other status is reported as
+  unexpected. A 422 counts as "no match" only with the documented text.
+
+### Fixed
+- A finished job whose file was still being prepared after 5 minutes was
+  handed to the user as still running.
+- A running job whose status has no start time is handed to the user
+  instead of being polled without end.
+
+### Removed
+- The temporary records file (`records_file`) for large results.
+
 ## [5.0.0] - 2026-12-08
 
 ### Breaking

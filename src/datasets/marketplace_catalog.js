@@ -15,8 +15,8 @@ export function create_marketplace_catalog(opt = {}){
     const now = opt.now||Date.now;
     const request = opt.request||axios;
     let datasets = null, loaded_at = 0;
-    const load = async headers=>{
-        if (datasets && now()-loaded_at<ttl_ms)
+    const load = async(headers, {force} = {})=>{
+        if (datasets && !force && now()-loaded_at<ttl_ms)
             return datasets;
         try {
             const res = await request({url: `${api_url}/datasets/list`,
@@ -35,11 +35,17 @@ export function create_marketplace_catalog(opt = {}){
         }
         return datasets;
     };
-    const search = async(query, headers)=>{
-        const words = String(query||'').toLowerCase().split(/\s+/)
-            .filter(Boolean);
-        return (await load(headers)).filter(d=>words.every(w=>
-            `${d.dataset_id} ${d.name}`.toLowerCase().includes(w)));
+    // like search_scrapers: more matching words rank higher, ties by name
+    const search = async(query, headers, opt)=>{
+        const words = [...new Set(String(query||'').toLowerCase()
+            .split(/\s+/).filter(Boolean))];
+        const scored = (await load(headers, opt)).map(d=>{
+            const text = `${d.dataset_id} ${d.name}`.toLowerCase();
+            return {d, n: words.filter(w=>text.includes(w)).length};
+        });
+        return scored.filter(r=>r.n>0)
+            .sort((a, b)=>b.n-a.n || a.d.name.localeCompare(b.d.name))
+            .map(r=>r.d);
     };
     return {load, search};
 }

@@ -152,7 +152,7 @@
     },
     {
         "name": "collect_dataset",
-        "description": "Get the records of a query_dataset job by its snapshot_id. Waits up to wait_seconds; if the job is still running it returns status \"pending\": call again. Results over 40,000 characters are saved to a file (records_file); if you can't read it, call again with fewer fields.",
+        "description": "Get the records of a query_dataset job by its snapshot_id. Waits up to wait_seconds; if the job is still running it returns status \"pending\": call again. Large results come in parts: to continue, call again with next.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -161,11 +161,17 @@
                     "description": "snapshot_id from query_dataset"
                 },
                 "fields": {
-                    "description": "Only keep these fields of each record. Default: those given to query_dataset.",
+                    "description": "Only keep these fields of each record. Copy them from next.",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "start": {
+                    "description": "Copy it from next.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                 },
                 "wait_seconds": {
                     "default": 25,
@@ -291,15 +297,29 @@
     },
     {
         "name": "list_marketplace_datasets",
-        "description": "Find a Bright Data Marketplace dataset for query_dataset. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Returns dataset_id, name and size (number of records), at most 50 matches. Next: list_dataset_fields, then query_dataset.",
+        "description": "Find a Bright Data Marketplace dataset for query_dataset. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Search by a site's name (e.g. amazon, tiktok) to see its datasets, or by what you need (e.g. hotel listings). Returns dataset_id, name and size, best matches first, with the total. Next: list_dataset_fields, then query_dataset.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "search": {
-                    "description": "Words that must all appear in the dataset name or id, e.g. \"amazon reviews\".",
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Words to find in the dataset name or id; more matches rank higher."
+                },
+                "limit": {
+                    "default": 10,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                },
+                "refresh": {
+                    "description": "Reload the list first, only if a dataset seems missing.",
+                    "type": "boolean"
                 }
             },
+            "required": [
+                "search"
+            ],
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -312,7 +332,7 @@
     },
     {
         "name": "query_dataset",
-        "description": "Find records in a Bright Data Marketplace dataset by exact filters on its fields. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Each record is billed, and the filter API allows 5 calls per minute.\nCall list_marketplace_datasets for a dataset_id, then list_dataset_fields for field names.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nMost datasets start a job: this returns a snapshot_id at once, then call collect_dataset for the records. A job takes a minute to over an hour, and may time out on very large datasets. The 3 LinkedIn datasets of search_dataset return records here, with total_hits.",
+        "description": "Find records in a Bright Data Marketplace dataset by exact filters on its fields. Records are pre-collected, not live; for current data use search_scrapers and run_scraper. Each record is billed, and the filter API allows 5 calls per minute.\nRequired first: list_marketplace_datasets for a dataset_id, then list_dataset_fields for its field names; don't guess them.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nMost datasets start a job: this returns a snapshot_id at once, then call collect_dataset for the records. A job takes a minute to over an hour, and may time out on very large datasets. The 3 LinkedIn datasets of search_dataset return records here, with total_hits, and a next to continue.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -417,6 +437,11 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "search_after": {
+                    "description": "LinkedIn only: copy it from next.",
+                    "type": "array",
+                    "items": {}
                 }
             },
             "required": [
@@ -978,7 +1003,7 @@
     },
     {
         "name": "search_dataset",
-        "description": "Exact filters on raw LinkedIn dataset fields, the contact-enriched people dataset, or when business_search is not enabled for this account. To find companies or people by description or criteria.\nFirst call list_dataset_fields to get valid field names.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nFor any other dataset, use query_dataset.\nSupported dataset_id values:\n- gd_l1viktl72bvl7bjuj0: LinkedIn people profiles\n- gd_me5ppxjr2ge6icjuh0: LinkedIn people profiles (contact-enriched)\n- gd_l1vikfnt1wgvvqz95w: LinkedIn company information",
+        "description": "Exact filters on raw LinkedIn dataset fields, the contact-enriched people dataset, or when business_search is not enabled for this account. To find companies or people by description or criteria.\nRequired first step: call list_dataset_fields for the dataset_id. Field names differ per dataset; don't guess them.\nA filter is a tree: a group {operator:\"and\"|\"or\", filters:[...]} or a leaf {name, value, operator}. Max nesting depth 3.\nLeaf operators: =, !=, <, <=, >, >=, in, not_in, includes, not_includes, array_includes, not_array_includes, is_null, is_not_null.\nFor any other dataset, use query_dataset.\nSupported dataset_id values:\n- gd_l1viktl72bvl7bjuj0: LinkedIn people profiles\n- gd_me5ppxjr2ge6icjuh0: LinkedIn people profiles (contact-enriched)\n- gd_l1vikfnt1wgvvqz95w: LinkedIn company information",
         "inputSchema": {
             "type": "object",
             "properties": {

@@ -68,3 +68,13 @@ export function metadata_to_fields(metadata){
     }
     return out;
 }
+
+// every field the list names, inactive ones too, so none is refused
+export function field_types(metadata){
+    const fields = metadata?.fields;
+    if (!fields || typeof fields!='object')
+        return null;
+    const types = new Map(Object.entries(fields).map(([name, meta])=>
+        [name, meta && typeof meta=='object' ? meta.type : undefined]));
+    return types.size ? types : null;
+}

@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DATASET_IDS, dataset_id_schema, metadata_to_fields, FILTER_OPERATORS,
-    filter_schema, DATASET_RULES} from '../src/datasets/search_dataset_schema.js';
+    filter_schema, DATASET_RULES, field_types}
+    from '../src/datasets/search_dataset_schema.js';
 import {api_error} from '../src/errors.js';
 
 test('DATASET_IDS lists the three supported datasets', ()=>{
@@ -53,6 +54,18 @@ test('metadata_to_fields keeps active fields as name/type/description', ()=>{
 test('metadata_to_fields tolerates missing fields object', ()=>{
     assert.deepEqual(metadata_to_fields({id: 'x'}), []);
     assert.deepEqual(metadata_to_fields(null), []);
+});
+
+test('field_types names every field, inactive ones too', ()=>{
+    const types = field_types({fields: {name: {type: 'text'},
+        cb_rank: {type: 'number', active: false}, bad: null}});
+    assert.deepEqual([...types], [['name', 'text'], ['cb_rank', 'number'],
+        ['bad', undefined]]);
+});
+
+test('field_types gives null when there is no list to check', ()=>{
+    for (const metadata of [null, {id: 'x'}, {fields: {}}, {fields: 'x'}])
+        assert.equal(field_types(metadata), null);
 });
 
 test('metadata_to_fields skips non-object field entries', ()=>{
