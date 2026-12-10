@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- `collect_dataset` pages results over 40,000 characters with `start` and
+  `next`, like `web_fetch`, instead of saving them to a file. Parts end
+  between records; only a record larger than one part is split, as
+  `record_part` text. A later part downloads the snapshot again, at no
+  cost, and skips the status check.
+- Every reply that isn't the last carries `next`, the arguments of the next
+  call, fields included. The server no longer remembers the fields of a
+  query; `collect_dataset` uses only the `fields` it is given.
+- Each `query_dataset` and `collect_dataset` call stops within 55 seconds,
+  and a client's cancel stops it too. A `collect_dataset` call that runs
+  out of time returns `next`. The 30-second timeout per request is gone.
+- The 3 LinkedIn datasets return 1 profile per `query_dataset` call, or up
+  to 10 when `fields` are given, and continue with `search_after` from
+  `next` instead of repeating the search, so profiles already returned are
+  not requested again.
+
+### Fixed
+- A finished job whose file was still being prepared after 5 minutes was
+  handed to the user as still running.
+
+### Removed
+- The temporary records file (`records_file`) for large results.
+
 ## [5.0.0] - 2026-12-08
 
 ### Breaking
