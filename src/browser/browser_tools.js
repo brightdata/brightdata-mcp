@@ -3,6 +3,7 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import {z} from 'zod';
 import axios from 'axios';
 import {Browser_session} from './browser_session.js';
+import {max_chars} from '../fetch/fetch_api.js';
 let browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
 const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 
@@ -200,8 +201,9 @@ let scraping_browser_snapshot = {
     execute: async({filtered=false})=>{
         const browser_session = await require_browser();
         const page = await browser_session.get_page();
+        const use_filtered = browser_filtered_snapshot || filtered;
         const snapshot = await browser_session.capture_snapshot(
-            {filtered: browser_filtered_snapshot || filtered});
+            {filtered: use_filtered});
         const lines = [
             `Page: ${snapshot.url}`,
             `Title: ${snapshot.title}`,
@@ -215,7 +217,13 @@ let scraping_browser_snapshot = {
             lines.push('DOM Interactive Elements:');
             lines.push(snapshot.dom_snapshot);
         }
-        return lines.join('\n');
+        const text = lines.join('\n');
+        if (!use_filtered && text.length>max_chars)
+        {
+            throw Object.assign(new Error(`snapshot is ${text.length} `
+                +'characters'), {reason: 'snapshot_too_large'});
+        }
+        return text;
     },
 };
 
