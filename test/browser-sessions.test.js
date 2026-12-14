@@ -109,3 +109,15 @@ test('a browser closes at 58 min, but not during a call', async()=>{
     assert.match(await navigate({url: 'https://f.example/', session: 'old'}),
         /^Note: .* closed after 58 minutes; this is a new browser/);
 });
+
+test('the 26th session name of an API key is refused', async()=>{
+    sweep_browsers(Date.now()+60*MIN);
+    for (let i=0; i<25; i++)
+        await navigate({url: 'https://h.example/', session: `n${i}`});
+    await assert.rejects(navigate({url: 'https://h.example/', session: 'n25'}),
+        /^Error: Too many browsers: this API key has 25 browsers open\. /);
+    await navigate({url: 'https://i.example/', session: 'n0', country: 'DE'});
+    assert.equal(await get_text({session: 'n0'}), 'text of https://i.example/');
+    sweep_browsers(Date.now()+60*MIN);
+    await navigate({url: 'https://h.example/', session: 'n25'});
+});

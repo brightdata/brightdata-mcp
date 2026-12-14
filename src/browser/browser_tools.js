@@ -11,6 +11,7 @@ const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 const IDLE_MS = Number(process.env.MCP_BROWSER_IDLE_MS || 4*60*1000);
 const MAX_AGE_MS = Number(process.env.MCP_BROWSER_MAX_AGE_MS || 58*60*1000);
 const RESET_KEEP_MS = 30*60*1000;
+const MAX_PER_TOKEN = Number(process.env.MCP_BROWSER_MAX_PER_TOKEN || 25);
 
 // one browser per session name; the name of the running tool call
 const browsers = new Map();
@@ -26,6 +27,12 @@ const require_browser = async country=>{
         return entry.session;
     if (entry)
         await entry.session.close();
+    else if (browsers.size>=MAX_PER_TOKEN)
+    {
+        throw new Error(`Too many browsers: this API key has ${MAX_PER_TOKEN} `
+            +'browsers open. Reuse a session name, or wait '
+            +`${minutes(IDLE_MS)} until an unused one closes.`);
+    }
     const session = new Browser_session({
         cdp_endpoint: await calculate_cdp_endpoint(want),
     });

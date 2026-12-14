@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Browser tools take an optional `session` name. Each name has its own
+  browser, so parallel tasks don't navigate each other's page. Without it,
+  all calls share one browser, as before. At most 25 names are open
+  (`MCP_BROWSER_MAX_PER_TOKEN`).
+- A browser closes after 4 minutes without use (`MCP_BROWSER_IDLE_MS`) and
+  58 minutes after it opened (`MCP_BROWSER_MAX_AGE_MS`), before Browser API
+  closes it, and never during a call. The next `scraping_browser_navigate`
+  says the browser is new; the other browser tools return an error until
+  it runs.
+
 ### Changed
 - `collect_dataset` pages results over 40,000 characters with `start` and
   `next`, like `web_fetch`, instead of saving them to a file. Parts end
@@ -41,6 +52,8 @@ All notable changes to this project will be documented in this file.
   handed to the user as still running.
 - A running job whose status has no start time is handed to the user
   instead of being polled without end.
+- `scraping_browser_navigate` with a new `country` left the old browser
+  open.
 
 ### Removed
 - The temporary records file (`records_file`) for large results.
