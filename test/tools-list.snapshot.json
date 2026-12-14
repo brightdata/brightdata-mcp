@@ -625,6 +625,11 @@
                 "force": {
                     "description": "Skip the checks that the element is stable, enabled and not covered by another element. The click is still sent at the element's position, so an element covering it receives the click. Default false",
                     "type": "boolean"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -684,6 +689,11 @@
                         ]
                     },
                     "description": "Fields to fill in"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -708,6 +718,11 @@
                 "full_page": {
                     "description": "Whether to get the full page HTML including head and script tags\nAvoid this if you only need the extra HTML, since it can be quite large",
                     "type": "boolean"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -725,7 +740,13 @@
         "description": "Get the text content of the current page",
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -741,7 +762,13 @@
         "description": "Go back to the previous page",
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -757,7 +784,13 @@
         "description": "Go forward to the next page",
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -781,6 +814,11 @@
                 "element": {
                     "type": "string",
                     "description": "Description of the element to hover over"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -812,6 +850,11 @@
                     "description": "Optional 2-letter ISO country code to route the browser session (e.g., \"US\", \"GB\")",
                     "type": "string",
                     "pattern": "^[A-Za-z]{2}$"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -832,7 +875,13 @@
         "description": "Get all network requests made since loading the current page.\nShows HTTP method, URL, status code and status text for each request.\nUseful for debugging API calls, tracking data fetching, and understanding page behavior.",
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -852,6 +901,11 @@
                 "full_page": {
                     "description": "Whether to screenshot the full page (default: false)\nYou should avoid fullscreen if it's not important, since the images can be quite large",
                     "type": "boolean"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -869,7 +923,13 @@
         "description": "Scroll to the bottom of the current page",
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
         },
         "annotations": {
@@ -893,6 +953,11 @@
                 "element": {
                     "type": "string",
                     "description": "Description of the element to scroll to"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -918,6 +983,11 @@
                 "filtered": {
                     "description": "List only buttons, links and fields (default: false). Saves tokens. Use true for sensitive actions (payments, account changes) so page text cannot pose as an element.",
                     "type": "boolean"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -951,6 +1021,11 @@
                 "submit": {
                     "description": "Whether to submit the form after typing (press Enter)",
                     "type": "boolean"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [
@@ -985,6 +1060,11 @@
                 "timeout": {
                     "description": "Maximum time to wait in milliseconds (default: 30000)",
                     "type": "number"
+                },
+                "session": {
+                    "description": "Name of a separate browser for this API key. Use a different name for each parallel task. Without it, all calls of this API key share one browser.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
                 }
             },
             "required": [

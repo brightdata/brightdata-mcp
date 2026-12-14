@@ -1,27 +1,28 @@
 'use strict'; /*jslint node:true es9:true*/
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {z} from 'zod';
 import axios from 'axios';
 import {Browser_session} from './browser_session.js';
 let browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
 const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 
-let open_session;
-let open_session_country = null;
+// one browser per session name; the name of the running tool call
+const browsers = new Map();
+const current_name = new AsyncLocalStorage();
+
 const require_browser = async country=>{
-    const normalized_country = country ? country.toLowerCase()
-        : open_session_country;
-
-    const needs_new_session = !open_session
-        || normalized_country!==open_session_country;
-
-    if (needs_new_session)
-    {
-        open_session_country = normalized_country || null;
-        open_session = new Browser_session({
-            cdp_endpoint: await calculate_cdp_endpoint(open_session_country),
-        });
-    }
-    return open_session;
+    const name = current_name.getStore();
+    const entry = browsers.get(name);
+    const want = country ? country.toLowerCase() : entry?.country ?? null;
+    if (entry && want===entry.country)
+        return entry.session;
+    if (entry)
+        await entry.session.close();
+    const session = new Browser_session({
+        cdp_endpoint: await calculate_cdp_endpoint(want),
+    });
+    browsers.set(name, {session, country: want});
+    return session;
 };
 
 const calculate_cdp_endpoint = async country=>{
@@ -513,6 +514,18 @@ let scraping_browser_fill_form = {
     },
 };
 
+const session_param = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional()
+    .describe('Name of a separate browser for this API key. Use a different '
+    +'name for each parallel task. Without it, all calls of this API key '
+    +'share one browser.');
+
+const with_session = tool=>({
+    ...tool,
+    parameters: tool.parameters.extend({session: session_param}),
+    execute: ({session = 'default', ...args}, ctx)=>
+        current_name.run(session, ()=>tool.execute(args, ctx)),
+});
+
 export const tools = [
     scraping_browser_navigate,
     scraping_browser_go_back,
@@ -529,4 +542,4 @@ export const tools = [
     scraping_browser_get_html,
     scraping_browser_scroll,
     scraping_browser_scroll_to_ref,
-];
+].map(with_session);
