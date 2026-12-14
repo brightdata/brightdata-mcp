@@ -3,7 +3,7 @@ import test, {mock} from 'node:test';
 import assert from 'node:assert/strict';
 import axios from 'axios';
 import {Browser_session} from '../src/browser/browser_session.js';
-import {tools} from '../src/browser/browser_tools.js';
+import {tools, sweep_browsers} from '../src/browser/browser_tools.js';
 
 const tool = name=>tools.find(t=>t.name==name);
 const navigate = args=>tool('scraping_browser_navigate')
@@ -14,6 +14,7 @@ const get_text = (args = {})=>tool('scraping_browser_get_text')
 // a fake page per Browser_session: no Chromium, no Browser API
 const opened = [];
 const closed = [];
+let goto_gate;
 const fake_api = axios.interceptors.request.use(config=>({...config,
     adapter: async c=>({status: 200, statusText: 'OK', headers: {},
         config: c, data: c.url.includes('/zone/passwords')
@@ -23,8 +24,9 @@ mock.method(Browser_session.prototype, 'get_page', function(){
     {
         opened.push(this);
         let url = 'about:blank';
-        this.fake = {goto: async u=>{ url = u; }, title: async()=>'T',
-            url: ()=>url, $eval: async()=>`text of ${url}`};
+        this.fake = {goto: async u=>{ await goto_gate; url = u; },
+            title: async()=>'T', url: ()=>url,
+            $eval: async()=>`text of ${url}`};
     }
     return this.fake;
 });
@@ -65,4 +67,45 @@ test('a new country closes the old browser of that session', async()=>{
     assert.notEqual(opened.at(-1), first);
     await get_text({session: 'geo'});
     assert.equal(closed.filter(s=>s==opened.at(-1)).length, 0);
+});
+
+const MIN = 60*1000;
+
+test('an idle browser closes at 4 min; the next call is told', async()=>{
+    await navigate({url: 'https://e.example/', session: 'idle'});
+    const first = opened.at(-1);
+    sweep_browsers(Date.now()+3*MIN);
+    assert.ok(!closed.includes(first));
+    sweep_browsers(Date.now()+4*MIN);
+    assert.ok(closed.includes(first));
+    for (let i=0; i<2; i++)
+    {
+        await assert.rejects(get_text({session: 'idle'}),
+            /^Error: Browser was reset: .* after 4 minutes without use\. /);
+    }
+    const res = await navigate({url: 'https://e.example/', session: 'idle'});
+    assert.match(res, new RegExp('^Note: the earlier browser of this '
+        +'session closed after 4 minutes without use; this is a new '
+        +'browser\\.\\nSuccessfully navigated'));
+    assert.equal(await get_text({session: 'idle'}),
+        'text of https://e.example/');
+    assert.doesNotMatch(await navigate({url: 'https://e.example/',
+        session: 'idle'}), /^Note/);
+});
+
+test('a browser closes at 58 min, but not during a call', async()=>{
+    await navigate({url: 'https://f.example/', session: 'old'});
+    const first = opened.at(-1);
+    let open_gate;
+    goto_gate = new Promise(resolve=>{ open_gate = resolve; });
+    const running = navigate({url: 'https://g.example/', session: 'old'});
+    sweep_browsers(Date.now()+58*MIN);
+    assert.ok(!closed.includes(first));
+    open_gate();
+    goto_gate = undefined;
+    await running;
+    sweep_browsers(Date.now()+58*MIN);
+    assert.ok(closed.includes(first));
+    assert.match(await navigate({url: 'https://f.example/', session: 'old'}),
+        /^Note: .* closed after 58 minutes; this is a new browser/);
 });

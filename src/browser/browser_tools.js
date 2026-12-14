@@ -6,8 +6,16 @@ import {Browser_session} from './browser_session.js';
 let browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
 const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 
+// Browser API closes a browser after 5 min without use and after 60 min;
+// close it first, so the agent can be told
+const IDLE_MS = Number(process.env.MCP_BROWSER_IDLE_MS || 4*60*1000);
+const MAX_AGE_MS = Number(process.env.MCP_BROWSER_MAX_AGE_MS || 58*60*1000);
+const RESET_KEEP_MS = 30*60*1000;
+
 // one browser per session name; the name of the running tool call
 const browsers = new Map();
+const resets = new Map();
+const busy = new Map();
 const current_name = new AsyncLocalStorage();
 
 const require_browser = async country=>{
@@ -21,9 +29,35 @@ const require_browser = async country=>{
     const session = new Browser_session({
         cdp_endpoint: await calculate_cdp_endpoint(want),
     });
-    browsers.set(name, {session, country: want});
+    const now = Date.now();
+    browsers.set(name, {session, country: want, opened_at: now,
+        last_used: now});
     return session;
 };
+
+export const sweep_browsers = now=>{
+    for (const [name, entry] of browsers)
+    {
+        const reason = busy.get(name) ? null
+            : now-entry.opened_at>=MAX_AGE_MS ? 'max_age'
+            : now-entry.last_used>=IDLE_MS ? 'idle' : null;
+        if (!reason)
+            continue;
+        browsers.delete(name);
+        resets.set(name, {reason, at: now});
+        entry.session.close();
+    }
+    for (const [name, reset] of resets)
+    {
+        if (now-reset.at>=RESET_KEEP_MS)
+            resets.delete(name);
+    }
+};
+setInterval(()=>sweep_browsers(Date.now()), 30*1000).unref();
+
+const minutes = ms=>`${Math.round(ms/60000)} minutes`;
+const reset_reason = reset=>reset.reason=='idle'
+    ? `${minutes(IDLE_MS)} without use` : minutes(MAX_AGE_MS);
 
 const calculate_cdp_endpoint = async country=>{
     try {
@@ -519,11 +553,37 @@ const session_param = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional()
     +'name for each parallel task. Without it, all calls of this API key '
     +'share one browser.');
 
+// after a reset the page and its refs are gone: only navigate may go on,
+// and the record stays until it does
+const run_in_session = async(tool, name, args, ctx)=>{
+    const reset = resets.get(name);
+    if (reset && tool.name!='scraping_browser_navigate')
+    {
+        throw new Error('Browser was reset: the browser of this session '
+            +`closed after ${reset_reason(reset)}. Call `
+            +'scraping_browser_navigate again, then continue.');
+    }
+    busy.set(name, (busy.get(name)||0)+1);
+    try {
+        const result = await tool.execute(args, ctx);
+        if (!reset)
+            return result;
+        resets.delete(name);
+        return 'Note: the earlier browser of this session closed after '
+            +`${reset_reason(reset)}; this is a new browser.\n${result}`;
+    } finally {
+        busy.set(name, busy.get(name)-1);
+        const entry = browsers.get(name);
+        if (entry)
+            entry.last_used = Date.now();
+    }
+};
+
 const with_session = tool=>({
     ...tool,
     parameters: tool.parameters.extend({session: session_param}),
-    execute: ({session = 'default', ...args}, ctx)=>
-        current_name.run(session, ()=>tool.execute(args, ctx)),
+    execute: ({session = 'default', ...args}, ctx)=>current_name.run(
+        session, ()=>run_in_session(tool, session, args, ctx)),
 });
 
 export const tools = [
