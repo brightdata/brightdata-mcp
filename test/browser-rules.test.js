@@ -12,6 +12,8 @@ test('browser errors get their own titles', ()=>{
         'Element not found');
     assert.equal(title(err('twice', {reason: 'ref_ambiguous'})),
         'Element ambiguous');
+    assert.equal(title(err('big', {reason: 'snapshot_too_large'})),
+        'Snapshot too large');
     assert.equal(title(err('locator.click: Timeout 5000ms exceeded.',
         {name: 'TimeoutError'})), 'Browser timed out');
     assert.equal(title(err('page.goto: net::ERR_CONNECTION_RESET')),
@@ -31,4 +33,9 @@ test('an unknown domain names the host', ()=>{
 test('the element message names the ref', ()=>{
     assert.match(api_error(err('x', {reason: 'ref_not_found'}),
         BROWSER_RULES, {ref: 'e9'}), /^Element not found: Ref e9 isn't/);
+});
+
+test('a large snapshot asks for a filtered one', ()=>{
+    assert.match(api_error(err('x', {reason: 'snapshot_too_large'}),
+        BROWSER_RULES), /again with filtered: true/);
 });

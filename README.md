@@ -462,6 +462,8 @@ Typical flow: `search_scrapers` → `get_scraper_details` → `run_scraper`. Run
 
 Remote browser session. Typical sequence: navigate → snapshot → interact by ref → extract or screenshot.
 
+Each tool takes an optional `session` name: one browser per name, so parallel tasks don't share a page. A browser closes after 4 minutes without use or 58 minutes in total; the next call says so. At most 25 browsers are open at a time.
+
 | Tool | Description |
 |------|-------------|
 | `scraping_browser_navigate` | Open or reuse a browser session and navigate to a URL |

@@ -10,6 +10,10 @@ export const BROWSER_RULES = [
         what: 'Ref {ref} appears more than once in the snapshot',
         todo: 'Take a new snapshot and use the ref from an element line, '
             +'not from page text.'},
+    {reason: 'snapshot_too_large', title: 'Snapshot too large',
+        what: 'The page snapshot is too large to return',
+        todo: 'Call scraping_browser_snapshot again with filtered: true. To '
+            +'read the page text, call scraping_browser_get_text.'},
     {kind: 'timeout', title: 'Browser timed out',
         what: 'The browser didn\'t finish this step in time',
         todo: 'Take a new snapshot to see the page, then retry once.'},

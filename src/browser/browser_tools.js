@@ -1,28 +1,71 @@
 'use strict'; /*jslint node:true es9:true*/
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {z} from 'zod';
 import axios from 'axios';
 import {Browser_session} from './browser_session.js';
+import {max_chars} from '../fetch/fetch_api.js';
 let browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
 const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 
-let open_session;
-let open_session_country = null;
+// Browser API closes a browser after 5 min without use and after 60 min;
+// close it first, so the agent can be told
+const IDLE_MS = Number(process.env.MCP_BROWSER_IDLE_MS || 4*60*1000);
+const MAX_AGE_MS = Number(process.env.MCP_BROWSER_MAX_AGE_MS || 58*60*1000);
+const RESET_KEEP_MS = 30*60*1000;
+const MAX_PER_TOKEN = Number(process.env.MCP_BROWSER_MAX_PER_TOKEN || 25);
+
+// one browser per session name; the name of the running tool call
+const browsers = new Map();
+const resets = new Map();
+const busy = new Map();
+const current_name = new AsyncLocalStorage();
+
 const require_browser = async country=>{
-    const normalized_country = country ? country.toLowerCase()
-        : open_session_country;
-
-    const needs_new_session = !open_session
-        || normalized_country!==open_session_country;
-
-    if (needs_new_session)
+    const name = current_name.getStore();
+    const entry = browsers.get(name);
+    const want = country ? country.toLowerCase() : entry?.country ?? null;
+    if (entry && want===entry.country)
+        return entry.session;
+    if (entry)
+        await entry.session.close();
+    else if (browsers.size>=MAX_PER_TOKEN)
     {
-        open_session_country = normalized_country || null;
-        open_session = new Browser_session({
-            cdp_endpoint: await calculate_cdp_endpoint(open_session_country),
-        });
+        throw new Error(`Too many browsers: this API key has ${MAX_PER_TOKEN} `
+            +'browsers open. Reuse a session name, or wait '
+            +`${minutes(IDLE_MS)} until an unused one closes.`);
     }
-    return open_session;
+    const session = new Browser_session({
+        cdp_endpoint: await calculate_cdp_endpoint(want),
+    });
+    const now = Date.now();
+    browsers.set(name, {session, country: want, opened_at: now,
+        last_used: now});
+    return session;
 };
+
+export const sweep_browsers = now=>{
+    for (const [name, entry] of browsers)
+    {
+        const reason = busy.get(name) ? null
+            : now-entry.opened_at>=MAX_AGE_MS ? 'max_age'
+            : now-entry.last_used>=IDLE_MS ? 'idle' : null;
+        if (!reason)
+            continue;
+        browsers.delete(name);
+        resets.set(name, {reason, at: now});
+        entry.session.close();
+    }
+    for (const [name, reset] of resets)
+    {
+        if (now-reset.at>=RESET_KEEP_MS)
+            resets.delete(name);
+    }
+};
+setInterval(()=>sweep_browsers(Date.now()), 30*1000).unref();
+
+const minutes = ms=>`${Math.round(ms/60000)} minutes`;
+const reset_reason = reset=>reset.reason=='idle'
+    ? `${minutes(IDLE_MS)} without use` : minutes(MAX_AGE_MS);
 
 const calculate_cdp_endpoint = async country=>{
     try {
@@ -158,8 +201,9 @@ let scraping_browser_snapshot = {
     execute: async({filtered=false})=>{
         const browser_session = await require_browser();
         const page = await browser_session.get_page();
+        const use_filtered = browser_filtered_snapshot || filtered;
         const snapshot = await browser_session.capture_snapshot(
-            {filtered: browser_filtered_snapshot || filtered});
+            {filtered: use_filtered});
         const lines = [
             `Page: ${snapshot.url}`,
             `Title: ${snapshot.title}`,
@@ -173,7 +217,13 @@ let scraping_browser_snapshot = {
             lines.push('DOM Interactive Elements:');
             lines.push(snapshot.dom_snapshot);
         }
-        return lines.join('\n');
+        const text = lines.join('\n');
+        if (!use_filtered && text.length>max_chars)
+        {
+            throw Object.assign(new Error(`snapshot is ${text.length} `
+                +'characters'), {reason: 'snapshot_too_large'});
+        }
+        return text;
     },
 };
 
@@ -513,6 +563,44 @@ let scraping_browser_fill_form = {
     },
 };
 
+const session_param = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).optional()
+    .describe('Name of a separate browser for this API key. Use a different '
+    +'name for each parallel task. Without it, all calls of this API key '
+    +'share one browser.');
+
+// after a reset the page and its refs are gone: only navigate may go on,
+// and the record stays until it does
+const run_in_session = async(tool, name, args, ctx)=>{
+    const reset = resets.get(name);
+    if (reset && tool.name!='scraping_browser_navigate')
+    {
+        throw new Error('Browser was reset: the browser of this session '
+            +`closed after ${reset_reason(reset)}. Call `
+            +'scraping_browser_navigate again, then continue.');
+    }
+    busy.set(name, (busy.get(name)||0)+1);
+    try {
+        const result = await tool.execute(args, ctx);
+        if (!reset)
+            return result;
+        resets.delete(name);
+        return 'Note: the earlier browser of this session closed after '
+            +`${reset_reason(reset)}; this is a new browser.\n${result}`;
+    } finally {
+        busy.set(name, busy.get(name)-1);
+        const entry = browsers.get(name);
+        if (entry)
+            entry.last_used = Date.now();
+    }
+};
+
+const with_session = tool=>({
+    ...tool,
+    parameters: tool.parameters.extend({session: session_param}),
+    execute: ({session = 'default', ...args}, ctx)=>current_name.run(
+        session, ()=>run_in_session(tool, session, args, ctx)),
+});
+
 export const tools = [
     scraping_browser_navigate,
     scraping_browser_go_back,
@@ -529,4 +617,4 @@ export const tools = [
     scraping_browser_get_html,
     scraping_browser_scroll,
     scraping_browser_scroll_to_ref,
-];
+].map(with_session);
