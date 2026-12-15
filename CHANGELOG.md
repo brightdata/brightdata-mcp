@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [5.1.0] - 2026-12-15
 
 ### Added
 - Browser tools take an optional `session` name. Each name has its own
@@ -16,6 +16,9 @@ All notable changes to this project will be documented in this file.
   it runs.
 
 ### Changed
+- `scraping_browser_snapshot` returns a "Snapshot too large" error for a
+  full snapshot that does not fit, and asks for `filtered: true` or
+  `scraping_browser_get_text`, instead of returning a very large text.
 - `collect_dataset` pages results over 40,000 characters with `start` and
   `next`, like `web_fetch`, instead of saving them to a file. Parts end
   between records; only a record larger than one part is split, as
