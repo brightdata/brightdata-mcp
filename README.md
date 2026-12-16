@@ -361,7 +361,7 @@ Tools are organized into groups so you only load what you need. Fewer tools mean
 | `scrapers` | Search and run any pre-built Web Scraper API scraper (Amazon, LinkedIn, TikTok, npm, ...) | 6 |
 | `browser` | Remote browser automation | 15 |
 | `geo` | ChatGPT response collection | 1 |
-| `advanced_scraping` | Batch tools, session stats | 3 |
+| `advanced_scraping` | Batch tools | 2 |
 
 Older group IDs (`ecommerce`, `social`, `business`, `finance`, `research`, `app_stores`, `travel`, `code`) still work and enable the `scrapers` tools; `social` and `business` also add `business_search`, `search_dataset`, `list_dataset_fields`, `list_marketplace_datasets`, `query_dataset` and `collect_dataset`. Old `web_data_*` names in `TOOLS` enable the `scrapers` tools too.
 
