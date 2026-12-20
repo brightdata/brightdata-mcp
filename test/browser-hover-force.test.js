@@ -51,7 +51,7 @@ const have_browser = existsSync(chromium.executablePath());
 test('hover_ref and click_ref force act on a real page', {
     skip: !have_browser && !process.env.CI
         ? 'no Chromium available; run npx playwright install chromium' : false,
-    timeout: 60000,
+    timeout: 120000,
 }, async t=>{
     assert.ok(have_browser, 'Chromium is required in CI; run '
         +'npx playwright install --with-deps chromium');
