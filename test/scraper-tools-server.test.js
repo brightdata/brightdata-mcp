@@ -24,8 +24,6 @@ test('scraper tools are on by default and run end to end', async t=>{
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'scraper-test-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'scraper-tools-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
@@ -69,53 +67,11 @@ const list_tools = async(t, extra_env)=>{
     return (await client.listTools()).tools.map(x=>x.name);
 };
 
-test('old groups and web_data names turn on the scraper tools', async t=>{
-    for (const env of [{GROUPS: 'ecommerce', TOOLS: ''},
-        {GROUPS: '', TOOLS: 'web_data_amazon_product'}])
-    {
-        const names = await list_tools(t, env);
-        assert.ok(names.includes('run_scraper'), JSON.stringify(env));
-        assert.ok(!names.some(n=>n.startsWith('web_data_')));
-    }
-    assert.ok((await list_tools(t, {GROUPS: 'geo', TOOLS: ''}))
-        .includes('chatgpt_ai_insights'));
-    assert.deepEqual(await list_tools(t, {GROUPS: '',
-        TOOLS: 'web_data_chatgpt_ai_insights'}), ['chatgpt_ai_insights']);
-});
-
-test('no GROUPS or TOOLS turns on every tool', async t=>{
-    const names = await list_tools(t, {GROUPS: '', TOOLS: ''});
+test('every tool is listed', async t=>{
+    const names = await list_tools(t);
     for (const name of ['scraping_browser_navigate', 'web_fetch',
         'search_scrapers', 'run_scraper'])
     {
         assert.ok(names.includes(name), `${name} listed`);
     }
-});
-
-test('GROUPS limits the tools to that group', async t=>{
-    const names = await list_tools(t, {GROUPS: 'browser', TOOLS: ''});
-    assert.ok(names.includes('scraping_browser_navigate'));
-    assert.ok(!names.includes('run_scraper'));
-});
-
-test('a TOOLS name that matches no tool is logged', async t=>{
-    const stub = await start_stub_server();
-    t.after(()=>close_stub_server(stub));
-    const env = {...process.env, API_TOKEN: 'scraper-test-token',
-        __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`,
-        GROUPS: '', TOOLS: 'web_fetch,Web_Fetch,scrape_as_markdown,'
-            +'web_data_amazon_product'};
-    const client = new Client({name: 'scraper-tools-test', version: '0'},
-        {capabilities: {tools: {}}});
-    const transport = new StdioClientTransport({cwd: repo_root, env,
-        command: process.execPath, stderr: 'pipe',
-        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']});
-    let logs = '';
-    transport.stderr.on('data', d=>{ logs += d; });
-    t.after(()=>client.close());
-    await client.connect(transport);
-    await client.listTools();
-    const warned = logs.match(/TOOLS: "[^"]+" matches no tool/g);
-    assert.deepEqual(warned, ['TOOLS: "Web_Fetch" matches no tool',
-        'TOOLS: "scrape_as_markdown" matches no tool']);
 });

@@ -175,8 +175,6 @@ test('browser tools answer through the server, screenshot is an image', {
     const env = {...process.env, API_TOKEN: 'browser-test-token',
         __BRD_TEST_STUB_URL: stub_url,
         __BRD_TEST_CDP_URL: `http://127.0.0.1:${port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'browser-test', version: '0'},
         {versionNegotiation: {mode: {pin: '2026-07-28'}}});
     t.after(()=>client.close());

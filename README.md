@@ -56,13 +56,6 @@ https://mcp.brightdata.com/mcp?token=YOUR_API_TOKEN_HERE
 
 Get your API token from your [Bright Data account settings](https://brightdata.com/cp/setting/users). New accounts get 5,000 free requests per month.
 
-Optional URL parameters:
-
-| Parameter | Description | Example |
-|-----------|-------------|---------|
-| `groups=<ids>` | Limit to specific tool groups (default: all tools) | `...&groups=scrapers,browser` |
-| `tools=<names>` | Limit to specific tools | `...&tools=search_engine,web_fetch` |
-
 <details>
 <summary><b>Claude Desktop</b></summary>
 
@@ -346,63 +339,6 @@ Gather source material from many pages at once, filtered by recency and relevanc
 
 ---
 
-## Tool Selection: Groups
-
-Tools are organized into groups so you only load what you need. Fewer tools means less context for your agent to process.
-
-- With no `GROUPS` or `TOOLS`, all 33 tools are enabled. Setting either one limits the server to those tools only
-- `GROUPS` enables tool bundles. Comma-separated: `GROUPS="scrapers,browser"` (local) or `&groups=scrapers,browser` (hosted URL)
-- `TOOLS` adds individual tools on top: `TOOLS="scrape_batch,search_engine_batch"`. On its own, it enables only the tools you list
-- Every group also includes `search_engine`, `web_fetch` and `ask_brightdata_assistant`
-- Group ID `custom` is reserved; use `TOOLS` for individual picks
-
-| Group ID | Contents | Tool count |
-|----------|----------|-----------|
-| `scrapers` | Search and run any pre-built Web Scraper API scraper (Amazon, LinkedIn, TikTok, npm, ...) | 6 |
-| `browser` | Remote browser automation | 15 |
-| `geo` | ChatGPT response collection | 1 |
-| `advanced_scraping` | Batch tools | 2 |
-
-Older group IDs (`ecommerce`, `social`, `business`, `finance`, `research`, `app_stores`, `travel`, `code`) still work and enable the `scrapers` tools; `social` and `business` also add `business_search`, `search_dataset`, `list_dataset_fields`, `list_marketplace_datasets`, `query_dataset` and `collect_dataset`. Old `web_data_*` names in `TOOLS` enable the `scrapers` tools too.
-
-### Configuration examples
-
-Local server with browser automation and batch tools:
-
-```json
-{
-  "mcpServers": {
-    "Bright Data": {
-      "command": "npx",
-      "args": ["@brightdata/mcp"],
-      "env": {
-        "API_TOKEN": "<your-api-token-here>",
-        "GROUPS": "browser,advanced_scraping"
-      }
-    }
-  }
-}
-```
-
-Coding agent setup (Claude Code / Cursor / Windsurf) — npm, PyPI and GitHub data through the pre-built scrapers:
-
-```json
-{
-  "mcpServers": {
-    "Bright Data": {
-      "command": "npx",
-      "args": ["@brightdata/mcp"],
-      "env": {
-        "API_TOKEN": "<your-api-token-here>",
-        "GROUPS": "scrapers"
-      }
-    }
-  }
-}
-```
-
----
-
 ## Tools Reference (33 Tools)
 
 ### Which tool to use
@@ -442,7 +378,7 @@ Notes on scraper runs:
 <details>
 <summary><b>Web Scraper API — 6 tools</b></summary>
 
-Search and run any of Bright Data's 1,200+ pre-built scrapers. The scraper list is loaded from `docs.brightdata.com/scrapers.json` and refreshed daily. Available on both the hosted and the local server. Enabled by default when no tools or groups are selected; otherwise add the `scrapers` group (`&groups=scrapers` on the hosted URL, `GROUPS=scrapers` locally).
+Search and run any of Bright Data's 1,200+ pre-built scrapers. The scraper list is loaded from `docs.brightdata.com/scrapers.json` and refreshed daily. Available on both the hosted and the local server.
 
 Typical flow: `search_scrapers` → `get_scraper_details` → `run_scraper`. Runs are billed per record; `discover_by_*` methods collect up to `limit_per_input` records per input (default 10).
 
@@ -597,8 +533,6 @@ Bright Data's agent skills teach your agent when and how to use Bright Data. The
 | `BROWSER_FILTERED_SNAPSHOT` | `scraping_browser_snapshot` always lists only buttons, links and fields. Saves tokens, and stops page text posing as a clickable element (for sensitive tasks). If necessary, Page text can then be read with `scraping_browser_get_text` | `off` | `on` |
 | `BASE_TIMEOUT` | Request timeout in seconds for the search and dataset tools (search also stops at 55 s) | No limit | `60`, `120` |
 | `BASE_MAX_RETRIES` | Max retries for the search and dataset tools on transient errors (0-3) | `0` | `1`, `3` |
-| `GROUPS` | Comma-separated tool group IDs. Limits the server to these groups | All tools | `scrapers,browser` |
-| `TOOLS` | Comma-separated individual tool names. Limits the server to these tools | All tools | `scrape_batch,search_engine_batch` |
 
 ### Content gate
 

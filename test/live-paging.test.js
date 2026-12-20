@@ -17,8 +17,6 @@ const opt = {skip: !token && 'set BRD_LIVE_TOKEN to run', timeout: 600000};
 
 const connect = async t=>{
     const env = {...process.env, API_TOKEN: token};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'live-paging', version: '0.0.1'});
     await client.connect(new StdioClientTransport({command: process.execPath,
         args: ['server.js'], cwd: repo_root, env}));

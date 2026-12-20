@@ -25,7 +25,6 @@ async function with_gate({elicitation = true, answer, env: extra = {}} = {}, fn)
     const env = {...process.env, API_TOKEN: 'dummy-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${port}`,
         CONTENT_GATE_PROGRESS_MS: '100'};
-    delete env.GROUPS; delete env.TOOLS;
     Object.assign(env, extra);
     const capabilities = {tools: {}};
     if (elicitation)

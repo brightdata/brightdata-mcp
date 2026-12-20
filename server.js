@@ -9,7 +9,6 @@ import {BROWSER_RULES} from './src/browser/browser_rules.js';
 import {gate_page_content, refusal_text} from './src/safety/content_gate.js';
 import {wrap_untrusted} from './src/safety/untrusted_content.js';
 import {redact_url_creds, redact_token, safe_error} from './src/safe_error.js';
-import {GROUPS, resolve_tool} from './src/tool_groups.js';
 import {create_scraper_catalog} from './src/scrapers/scraper_catalog.js';
 import {create_scraper_run} from './src/scrapers/scraper_run.js';
 import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
@@ -51,29 +50,6 @@ const external_content_tools = new Set(['search_engine',
 const wrap_external = (name, result)=>
     external_content_tools.has(name) && typeof result=='string'
         ? wrap_untrusted(result) : result;
-const tool_groups = process.env.GROUPS ?
-    process.env.GROUPS.split(',').map(g=>g.trim().toLowerCase())
-        .filter(Boolean) : [];
-const custom_tools = process.env.TOOLS ?
-    process.env.TOOLS.split(',').map(t=>t.trim()).filter(Boolean) : [];
-
-function build_allowed_tools(groups = [], custom_tools = []){
-    const allowed = new Set();
-    for (const group_id of groups)
-    {
-        const group = Object.values(GROUPS)
-            .find(g=>g.id===group_id);
-        if (!group)
-            continue;
-        for (const tool of group.tools)
-            allowed.add(tool);
-    }
-    for (const tool of custom_tools)
-        resolve_tool(tool).forEach(t=>allowed.add(t));
-    return allowed;
-}
-
-const allowed_tools = build_allowed_tools(tool_groups, custom_tools);
 function parse_rate_limit(rate_limit_str) {
     if (!rate_limit_str) 
         return null;
@@ -202,12 +178,8 @@ const instructions = 'Bright Data tools fetch live web data. For a known '
 
 let call_timestamps = [];
 
-const tool_names = new Set();
 const tools = [];
 const addTool = (tool) => {
-    tool_names.add(tool.name);
-    if (allowed_tools.size>0 && !allowed_tools.has(tool.name))
-        return;
     tools.push(tool);
 };
 
@@ -678,12 +650,6 @@ for (let tool of browser_tools)
     external_content_tools.add(tool.name);
     addTool({...tool,
         execute: tool_fn(tool.name, tool.execute, BROWSER_RULES)});
-}
-
-for (const name of custom_tools)
-{
-    if (!resolve_tool(name).some(t=>tool_names.has(t)))
-        console.error(`TOOLS: "${name}" matches no tool and is ignored`);
 }
 
 console.error('Starting server...');

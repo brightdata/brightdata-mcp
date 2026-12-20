@@ -11,7 +11,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 
 const repo_root = resolve(dirname(url.fileURLToPath(import.meta.url)), '..');
 const clean_env = Object.fromEntries(Object.entries(process.env)
-    .filter(([k])=>!/^npm_/i.test(k) && k!='GROUPS' && k!='TOOLS'));
+    .filter(([k])=>!/^npm_/i.test(k)));
 const npm = (args, cwd)=>execFileSync('npm', args, {cwd, encoding: 'utf8',
     env: {...clean_env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'}});
 

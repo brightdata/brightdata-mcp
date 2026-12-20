@@ -22,8 +22,6 @@ test('tool_fn error boundary sanitizes a single-tool failure whose '
             API_TOKEN: secret_token,
             __BRD_TEST_STUB_URL: `http://127.0.0.1:${port}`,
         };
-        delete env.GROUPS;
-        delete env.TOOLS;
 
         const client = new Client(
             {name: 'tool-error-boundary-test', version: '0.0.1'},
@@ -83,9 +81,7 @@ test('tool_fn error boundary sanitizes a single-tool failure whose '
             ...process.env,
             API_TOKEN: secret_token,
             __BRD_TEST_STUB_URL: `http://127.0.0.1:${port}`,
-            TOOLS: 'list_dataset_fields',
         };
-        delete env.GROUPS;
 
         const client = new Client(
             {name: 'tool-error-boundary-test', version: '0.0.1'},
@@ -150,8 +146,6 @@ test('tool_fn caps a long upstream error body', async t=>{
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'long-error-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'long-error-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
@@ -173,8 +167,6 @@ test('tool errors and logs never carry URL credentials', async t=>{
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'cred-test-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'cred-redaction-test', version: '0'},
         {capabilities: {tools: {}}});
     const transport = new StdioClientTransport({cwd: repo_root, env,
@@ -199,8 +191,6 @@ test('a usage limit names both causes', async t=>{
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'quota-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'quota-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
@@ -221,8 +211,6 @@ test('Bright Data error details are not marked as untrusted site text',
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'wrap-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'wrap-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
@@ -244,8 +232,6 @@ test('the RATE_LIMIT cap is a titled error, not "execution failed"',
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'limit-token', RATE_LIMIT: '1/1h',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'limit-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
@@ -268,8 +254,6 @@ test('browser tools count toward RATE_LIMIT and typed text is not logged',
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'limit-token', RATE_LIMIT: '1/1h',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'browser-limit-test', version: '0'},
         {capabilities: {tools: {}}});
     const transport = new StdioClientTransport({cwd: repo_root, env,

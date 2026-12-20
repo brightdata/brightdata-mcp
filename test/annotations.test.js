@@ -70,8 +70,6 @@ const list_tools = async t=>{
     t.after(()=>close_stub_server(stub));
     const env = {...process.env, API_TOKEN: 'annotations-test-token',
         __BRD_TEST_STUB_URL: `http://127.0.0.1:${stub.address().port}`};
-    delete env.GROUPS;
-    delete env.TOOLS;
     const client = new Client({name: 'annotations-test', version: '0'},
         {capabilities: {tools: {}}});
     t.after(()=>client.close());
