@@ -6,10 +6,12 @@ const PENDING = ['starting', 'running', 'building'];
 const DISCOVER = 'discover_by_';
 const enc = encodeURIComponent;
 
+class ScraperError extends Error {}
+
 const api_error = (step, e)=>{
     const body = e.response?.data;
     const msg = typeof body=='string' ? body : JSON.stringify(body??'');
-    const err = new Error(`${step} failed`
+    const err = new ScraperError(`${step} failed`
         +(e.response ? ` (HTTP ${e.response.status}): ${msg.slice(0, 500)}`
         : `: ${e.message}`));
     err.step = step;
@@ -102,7 +104,18 @@ export function create_scraper_run(opt = {}){
         const snapshot_id = await trigger({...req, headers: h});
         for (;;)
         {
-            const res = await results(snapshot_id, h);
+            let res;
+            try { res = await results(snapshot_id, h); }
+            catch(e){
+                // Only run knows that this read followed an accepted trigger.
+                // Preserve the original error and its HTTP cause.
+                if (e instanceof ScraperError && Object.isExtensible(e))
+                {
+                    Object.defineProperty(e, 'accepted_snapshot_id',
+                        {value: snapshot_id});
+                }
+                throw e;
+            }
             if (res.status=='ready' || Date.now()+poll_ms>deadline)
                 return res;
             await new Promise(done=>setTimeout(done, poll_ms));

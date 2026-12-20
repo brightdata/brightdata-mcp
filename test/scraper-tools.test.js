@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scraper_tools, scraper_tool_names, SCRAPER_RULES}
+import {scraper_tools, scraper_tool_names, SCRAPER_RULES, accepted_read_error}
     from '../src/scrapers/scraper_tools.js';
 import {api_error} from '../src/errors.js';
 
@@ -97,4 +97,40 @@ test('scraper errors get their own titles', ()=>{
     ];
     for (const [e, title] of cases)
         assert.equal(api_error(e, SCRAPER_RULES).split(':')[0], title);
+});
+
+test('accepted reads distinguish account, terminal and temporary failures', ()=>{
+    const render = facts=>accepted_read_error({details: 'fixture', ...facts},
+        'sd_accepted-1');
+    for (const [facts, title] of [
+        [{status: 401}, 'Sign-in failed'],
+        [{status: 503, brd_code: 'client_10100'}, 'Usage limit reached'],
+        [{status: 404}, 'Snapshot not found'],
+        [{reason: 'collection_failed'}, 'Collection failed'],
+        [{status: 403}, 'Request refused'],
+    ])
+    {
+        const text = render(facts);
+        assert.ok(text.includes(title), text);
+        assert.match(text, /sd_accepted-1/);
+        assert.doesNotMatch(text, /\{snapshot_id\}|get_scraper_results|Retry once/);
+    }
+    for (const facts of [{status: 429}, {status: 503}, {kind: 'timeout'},
+        {kind: 'network'}])
+    {
+        const text = render(facts);
+        assert.match(text, /sd_accepted-1/);
+        assert.match(text, /get_scraper_results/);
+        assert.doesNotMatch(text, /run_scraper|Retry once/);
+    }
+});
+
+test('unusable IDs are never displayed as recovery arguments', ()=>{
+    for (const id of [null, {}, 'sd_bad\ntext', 'sd_bad https://host/',
+        'sd_'+'a'.repeat(600)])
+    {
+        const text = accepted_read_error({status: 503, details: 'busy'}, id);
+        assert.doesNotMatch(text, /sd_|get_scraper_results|\[object Object\]/);
+        assert.match(text, /unavailable/i);
+    }
 });

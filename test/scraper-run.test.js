@@ -197,6 +197,26 @@ for (const [step, call] of [
     }
 }
 
+test('only a failed read inside run carries the accepted ID', async t=>{
+    const {sr, state} = await setup(t);
+    const run = ()=>sr.run({dataset_id: 'gd_1', method: 'collect_by_url',
+        input: {}, headers});
+    state.fail.snapshot = 404;
+    await assert.rejects(run(), e=>{
+        assert.equal(e.accepted_snapshot_id, 's_1');
+        assert.ok(!Object.keys(e).includes('accepted_snapshot_id'));
+        assert.equal(e.step, 'results');
+        assert.equal(e.reason, 'snapshot_not_found');
+        assert.equal(e.error_code, 404);
+        assert.equal(e.cause.response.status, 404);
+        return true;
+    });
+    const no_receipt = e=>!Object.hasOwn(e, 'accepted_snapshot_id');
+    await assert.rejects(sr.results('s_1', headers), no_receipt);
+    state.fail.trigger = 503;
+    await assert.rejects(run(), no_receipt);
+});
+
 test('trigger without snapshot_id is an error', async t=>{
     const {sr, state} = await setup(t);
     state.no_id = true;

@@ -1,5 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import {z} from 'zod';
+import {describe} from '../errors.js';
 
 export const scraper_tool_names = ['search_scrapers', 'get_scraper_details',
     'run_scraper', 'get_scraper_progress', 'get_scraper_results',
@@ -15,6 +16,7 @@ export const COLLECTION_RULES = [
             +'available, call it later with the snapshot_id in the details.'},
 ];
 
+const no_resubmit = 'Do not start another collection automatically.';
 export const SCRAPER_RULES = [
     {reason: 'scraper_not_found', title: 'Scraper not found',
         what: 'No scraper has dataset_id {dataset_id}',
@@ -31,6 +33,37 @@ export const SCRAPER_RULES = [
         todo: 'Use the snapshot_id that run_scraper returned.'},
     ...COLLECTION_RULES,
 ];
+
+// Retrying run_scraper would start another collection. Account errors still
+// take precedence in describe(), including when the read was rate limited.
+const accepted_read_rules = [
+    {reason: 'collection_failed', title: 'Collection failed',
+        what: 'Bright Data reported that the collection failed',
+        todo: no_resubmit, no_details: true},
+    {status: 404, title: 'Snapshot not found',
+        what: 'The snapshot is unavailable',
+        todo: no_resubmit, no_details: true},
+    {status: 429, title: 'Rate limited',
+        what: 'The result read was rate limited',
+        todo: '{guide} '+no_resubmit, no_details: true},
+    {status: '4xx', title: 'Request refused',
+        what: 'Bright Data refused the result read',
+        todo: no_resubmit, no_details: true},
+    {title: 'Result read failed',
+        what: 'Bright Data accepted the collection but the read failed',
+        todo: '{guide} '+no_resubmit, no_details: true},
+];
+
+export function accepted_read_error(facts, id){
+    // Display only whole, bounded identifiers. Never suggest copying a
+    // truncated or redacted ID into the next call.
+    const usable = typeof id=='string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+    const receipt = usable ? `Snapshot ID: ${id}. ` : 'Snapshot ID unavailable. ';
+    const guide = usable
+        ? 'Use get_scraper_results with this snapshot_id later.'
+        : 'Check the collection in Bright Data.';
+    return receipt+describe(facts, accepted_read_rules, {guide});
+}
 
 const annotations = (name, title)=>{
     const job = name=='run_scraper';

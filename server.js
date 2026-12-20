@@ -11,7 +11,8 @@ import {wrap_untrusted} from './src/safety/untrusted_content.js';
 import {redact_url_creds, redact_token, safe_error} from './src/safe_error.js';
 import {create_scraper_catalog} from './src/scrapers/scraper_catalog.js';
 import {create_scraper_run} from './src/scrapers/scraper_run.js';
-import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
+import {scraper_tools, COLLECTION_RULES, accepted_read_error}
+    from './src/scrapers/scraper_tools.js';
 import {business_search_tool} from './src/search/business_search.js';
 import {create_marketplace_catalog} from './src/datasets/marketplace_catalog.js';
 import {marketplace_tools, DATASET_NOT_FOUND} from './src/datasets/marketplace_tools.js';
@@ -41,6 +42,9 @@ const base_max_retries = Math.min(
 // content gate (see content_gate.js); every other tool is untouched.
 const page_content_tools = new Set(['web_fetch', 'search_engine',
     'scrape_batch', 'search_engine_batch']);
+// Inputs, upstream errors and recovery messages can all contain private data.
+const collection_tools = new Set(['run_scraper', 'get_scraper_progress',
+    'get_scraper_results']);
 // Tools that return attacker-controllable external web content. Their
 // output is wrapped as untrusted data so the model never treats embedded
 // text as instructions (indirect prompt injection). Scraper, dataset and
@@ -663,10 +667,18 @@ serveStdio(()=>{
     return server;
 });
 
-function error_text(e, rules, vars){
+function error_text(e, rules, vars, name){
     if (e instanceof UserError)
         return safe_error(e, api_token);
     const facts = read_error(e);
+    if (name=='run_scraper' && e?.step=='results'
+        && Object.hasOwn(e, 'accepted_snapshot_id'))
+    {
+        const id = e.accepted_snapshot_id;
+        const safe_id = typeof id=='string' && !id.includes(api_token)
+            ? id : null;
+        return safe_error(accepted_read_error(facts, safe_id), api_token);
+    }
     return redact_token(describe(facts, rules, vars), api_token);
 }
 
@@ -686,11 +698,17 @@ const typed_tools = new Set(['scraping_browser_type_ref',
 const hide_typed = (k, v)=>k=='text' || k=='value' ? '[redacted]' : v;
 
 function tool_fn(name, fn, rules = []){
+    const collection = collection_tools.has(name);
     return async(data, ctx)=>{
         const clientInfo = ctx.client_info;
         const clientName = clientInfo?.name || 'unknown-client';
-        console.error(`[%s] executing (client=%s) %s`, name, clientName,
-            JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
+        if (collection)
+            console.error('[%s] executing', name);
+        else
+        {
+            console.error(`[%s] executing (client=%s) %s`, name, clientName,
+                JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
+        }
         let ts = Date.now();
         const extended_ctx = {
             ...ctx,
@@ -712,9 +730,22 @@ function tool_fn(name, fn, rules = []){
             return wrap_external(name, result);
         }
         catch(e){
-            log_error(name, e);
-            const message = error_text(e, [CALL_LIMIT_RULE, ...rules], data);
-            console.error(`[%s] error %s`, name, message);
+            const message = error_text(e, [CALL_LIMIT_RULE, ...rules], data,
+                name);
+            if (collection)
+            {
+                const step = ['trigger', 'progress', 'results'].includes(e?.step)
+                    ? e.step : 'call';
+                const status = Number.isInteger(e?.error_code)
+                    ? e.error_code : 'unknown';
+                console.error('[%s] failed (step=%s, status=%s)', name, step,
+                    status);
+            }
+            else
+            {
+                log_error(name, e);
+                console.error(`[%s] error %s`, name, message);
+            }
             throw new UserError(message);
         } finally {
             let dur = Date.now()-ts;
