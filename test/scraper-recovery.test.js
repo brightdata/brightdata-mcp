@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -15,7 +16,7 @@ const token = 'test-token-canary';
 const input = dataset_id=>({dataset_id, method: 'collect_by_url',
     input: [{url: 'https://input-canary.example/'}]});
 
-async function exercise(t, {modern, limit}, check){
+async function exercise(t, {modern, limit, on_read}, check){
     const requests = [];
     const api = http.createServer((req, res)=>{
         req.resume();
@@ -32,8 +33,12 @@ async function exercise(t, {modern, limit}, check){
             const dataset = url.searchParams.get('dataset_id');
             if (dataset=='rejected')
                 return send(400, {error: 'invalid request'});
+            if (dataset=='unknown')
+                return send(503, {error: 'body-canary'});
             return send(200, {snapshot_id: 'sd_'+dataset});
         }
+        if (on_read)
+            return on_read(res);
         if (url.pathname=='/datasets/v3/snapshot/sd_resume'
             && requests.filter(r=>r.endsWith('/sd_resume')).length>1)
         {
@@ -59,11 +64,18 @@ async function exercise(t, {modern, limit}, check){
     try {
         await client.connect(transport);
         await client.listTools();
-        await check((name, args)=>client.callTool({name, arguments: args}),
-            requests);
+        await check((name, args, options)=>{
+            const params = {name, arguments: args};
+            return modern ? client.callTool(params, options)
+                : client.callTool(params, undefined, options);
+        }, requests);
+        // Socket closure can precede the server's final stderr write.
+        const signal = AbortSignal.timeout(3000);
+        while (!logs.includes('[run_scraper] tool finished'))
+            await once(stderr, 'data', {signal});
     } finally { await client.close(); }
     assert.match(logs, /\[run_scraper\] tool finished/);
-    assert.doesNotMatch(logs, /canary|sd_resume|sd_second|sd_private/);
+    assert.doesNotMatch(logs, /canary|sd_resume|sd_second|sd_private|sd_stop/);
 }
 
 const failed = res=>{
@@ -95,6 +107,31 @@ for (const modern of [false, true])
             const rejected = failed(await call('run_scraper', input('rejected')));
             assert.match(rejected, /^Scraper input rejected/);
             assert.doesNotMatch(rejected, /sd_|get_scraper_results/);
+            const unknown = failed(await call('run_scraper', input('unknown')));
+            assert.match(unknown, /submission outcome unknown/i);
+            assert.doesNotMatch(unknown, /canary|retry|sd_|try again/i);
+        });
+    });
+
+    test(`cancel a stalled scraper read over stdio (modern=${modern})`, async t=>{
+        const ctrl = new AbortController();
+        let on_read;
+        const closed = new Promise(resolve=>{
+            on_read = res=>{
+                res.on('close', ()=>resolve(!res.writableEnded));
+                ctrl.abort(new Error('cancel-canary'));
+            };
+        });
+        await exercise(t, {modern, on_read}, async(call, requests)=>{
+            await assert.rejects(call('run_scraper', input('stop'),
+                {signal: ctrl.signal, timeout: 5000}));
+            // Observe the HTTP disconnect while the MCP client is still open.
+            const timer = AbortSignal.timeout(3000);
+            const stalled = new Promise(resolve=>timer.addEventListener(
+                'abort', ()=>resolve(false), {once: true}));
+            assert.equal(await Promise.race([closed, stalled]), true);
+            assert.deepEqual(requests, ['POST /datasets/v3/trigger',
+                'GET /datasets/v3/snapshot/sd_stop']);
         });
     });
 }

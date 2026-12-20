@@ -717,6 +717,8 @@ function tool_fn(name, fn, rules = []){
         };
         try {
             check_rate_limit();
+            if (name=='run_scraper')
+                extended_ctx.started_at = performance.now();
             let result = await fn(data, extended_ctx);
             if (page_content_tools.has(name))
             {

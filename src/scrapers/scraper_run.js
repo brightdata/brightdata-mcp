@@ -1,5 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import axios from 'axios';
+import {open_budget} from '../call_budget.js';
 
 const API_URL = 'https://api.brightdata.com';
 const PENDING = ['starting', 'running', 'building'];
@@ -32,6 +33,26 @@ const call = async(step, req)=>{
     }
 };
 
+// The first read needs only hard time left. The polling window can shorten
+// subsequent waits, but cannot extend the call or interrupt a read.
+const observe = async(read, budget, poll_ms, wait_ms)=>{
+    budget.check();
+    for (;;)
+    {
+        const res = await read();
+        if (res.status!='running' || budget.remaining(wait_ms)<=poll_ms)
+            return res;
+        try { await budget.sleep(poll_ms); }
+        catch(e){
+            if (e.name=='TimeoutError')
+                return res;
+            throw e;
+        }
+        if (!budget.remaining(wait_ms))
+            return res;
+    }
+};
+
 // in place: a JSON round trip copies every string of large snapshots
 export const strip_nulls = data=>{
     if (Array.isArray(data))
@@ -53,11 +74,11 @@ export function create_scraper_run(opt = {}){
     const api_url = opt.api_url||API_URL;
     const poll_ms = opt.poll_ms||2000;
     const trigger = async({dataset_id, method, input, limit_per_input = 10,
-        custom_output_fields, headers})=>
+        custom_output_fields, headers}, {signal, maxRedirects} = {})=>
     {
         const discover = method.startsWith(DISCOVER) && {type: 'discover_new',
             discover_by: method.slice(DISCOVER.length), limit_per_input};
-        const res = await call('trigger', {method: 'POST',
+        const res = await call('trigger', {method: 'POST', signal, maxRedirects,
             url: `${api_url}/datasets/v3/trigger`, headers,
             params: {dataset_id, include_errors: true, ...discover,
                 ...custom_output_fields && {custom_output_fields}},
@@ -71,10 +92,10 @@ export function create_scraper_run(opt = {}){
             url: `${api_url}/datasets/v3/progress/${enc(snapshot_id)}`});
         return res.data;
     };
-    const results = async(snapshot_id, headers)=>{
+    const results = async(snapshot_id, headers, signal)=>{
         let res;
         try {
-            res = await call('results', {headers, params: {format: 'json'},
+            res = await call('results', {headers, signal, params: {format: 'json'},
                 url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`,
                 ...opt.max_bytes && {maxContentLength: opt.max_bytes}});
         } catch(e){
@@ -97,29 +118,36 @@ export function create_scraper_run(opt = {}){
         await call('cancel', {method: 'POST', headers,
             url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}/cancel`});
     };
-    const run = async({wait_ms = 45000, headers, ...req})=>{
-        const deadline = Date.now()+wait_ms;
+    const run = async({wait_ms = 45000, headers, signal, started_at, ...req})=>{
         const h = {...headers, 'x-mcp-dataset-id': req.dataset_id,
             'x-mcp-method': req.method};
-        const snapshot_id = await trigger({...req, headers: h});
-        for (;;)
-        {
-            let res;
-            try { res = await results(snapshot_id, h); }
-            catch(e){
-                // Only run knows that this read followed an accepted trigger.
-                // Preserve the original error and its HTTP cause.
-                if (e instanceof ScraperError && Object.isExtensible(e))
-                {
-                    Object.defineProperty(e, 'accepted_snapshot_id',
-                        {value: snapshot_id});
-                }
-                throw e;
+        const budget = open_budget({parent: signal, started_at, now: opt.now,
+            limit: opt.call_ms??45000});
+        let snapshot_id;
+        try {
+            budget.check();
+            // Following a 307 or 308 would submit another paid POST.
+            snapshot_id = await trigger({...req, headers: h},
+                {signal: budget.signal, maxRedirects: 0});
+            if (typeof snapshot_id!='string' || !snapshot_id.trim())
+                throw api_error('trigger', new Error('invalid snapshot_id'));
+            const read = ()=>results(snapshot_id, h, budget.signal);
+            const res = await observe(read, budget, poll_ms, wait_ms);
+            if (signal?.aborted)
+                budget.check();
+            return res;
+        } catch(e){
+            // A deadline can also expire between acceptance and the first GET.
+            if (snapshot_id && e===budget.signal.reason)
+                e = api_error('results', e);
+            if (e instanceof ScraperError && e.step=='results'
+                && Object.isExtensible(e))
+            {
+                Object.defineProperty(e, 'accepted_snapshot_id',
+                    {value: snapshot_id});
             }
-            if (res.status=='ready' || Date.now()+poll_ms>deadline)
-                return res;
-            await new Promise(done=>setTimeout(done, poll_ms));
-        }
+            throw e;
+        } finally { budget.close(); }
     };
     return {trigger, progress, results, cancel, run};
 }

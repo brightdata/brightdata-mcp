@@ -166,7 +166,9 @@ test('run counts the trigger time against the wait', async t=>{
 });
 
 test('run returns the snapshot id when the wait runs out', async t=>{
-    const {sr, state} = await setup(t);
+    // Advance the clock by 10 ms per poll so a busy runner cannot spend
+    // the entire window on the first HTTP request.
+    const {sr, state} = await setup(t, {now: ()=>state.polls*10});
     state.ready_after = Infinity;
     const res = await sr.run({dataset_id: 'gd_1', method: 'collect_by_url',
         input: {url: 'https://a.com'}, wait_ms: 30});

@@ -28,6 +28,9 @@ export const SCRAPER_RULES = [
         what: 'The scraper rejected the input',
         todo: 'Call get_scraper_details for the required fields, fix the '
             +'input, then retry.'},
+    {step: 'trigger', title: 'Submission outcome unknown',
+        what: 'Bright Data may have started the collection',
+        todo: 'Check your runs in Bright Data. '+no_resubmit, no_details: true},
     {reason: 'snapshot_not_found', title: 'Snapshot not found',
         what: 'No run has snapshot_id {snapshot_id}',
         todo: 'Use the snapshot_id that run_scraper returned.'},
@@ -85,7 +88,7 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
             Object.assign(meta, {dataset_id: data.dataset_id,
                 method: data.method});
             try {
-                return JSON.stringify(await fn(data, headers(ctx, name)));
+                return JSON.stringify(await fn(data, headers(ctx, name), ctx));
             } catch(e){
                 Object.assign(meta, {failed_step: e.step,
                     error_code: e.error_code});
@@ -121,7 +124,8 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
         {dataset_id, method, input: z.array(z.object({}).catchall(z.any()))
             .min(1), limit_per_input: z.number().int().min(1).max(1000)
             .optional().default(10).describe('discover_by_* only')},
-        (d, h)=>runner.run({...d, headers: h})),
+        (d, h, {signal, started_at})=>runner.run({...d, headers: h,
+            ...signal && {signal}, ...started_at!==undefined && {started_at}})),
         tool('get_scraper_progress', 'Get Scraper Progress', 'Status of a '
             +'run: starting, running, ready, failed or canceled.',
         {snapshot_id}, (d, h)=>runner.progress(d.snapshot_id, h)),
