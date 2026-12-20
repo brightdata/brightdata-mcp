@@ -252,7 +252,7 @@ let scraping_browser_click_ref = {
     execute: async({ref, element, force})=>{
         const browser_session = await require_browser();
         const locator = await browser_session.ref_locator({element, ref});
-        await locator.click({timeout: 5000, force: !!force});
+        await locator.click({timeout: 30000, force: !!force});
         return `Successfully clicked element: ${element} (ref=${ref})`;
     },
 };
@@ -279,7 +279,7 @@ let scraping_browser_hover_ref = {
     execute: async({ref, element})=>{
         const browser_session = await require_browser();
         const locator = await browser_session.ref_locator({element, ref});
-        await locator.hover({timeout: 5000});
+        await locator.hover({timeout: 30000});
         return `Successfully hovered over element: ${element} (ref=${ref})`;
     },
 };
