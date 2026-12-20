@@ -53,8 +53,11 @@ test('filtered snapshot references preserve targets over real CDP', {
         headless: true,
         args: ['--remote-debugging-port=0'],
     });
-    const [port] = (await readFile(path.join(profile, 'DevToolsActivePort'),
-        'utf8')).trim().split('\n');
+    // Chromium can write the port file after launch returns.
+    const port_file = path.join(profile, 'DevToolsActivePort');
+    for (let i = 0; i<100 && !existsSync(port_file); i++)
+        await new Promise(done=>setTimeout(done, 100));
+    const [port] = (await readFile(port_file, 'utf8')).trim().split('\n');
     assert.match(port, /^\d+$/);
     assert.ok(Number(port)>0 && Number(port)<65536, 'valid CDP port');
     const new_session = (Session=Browser_session)=>{
