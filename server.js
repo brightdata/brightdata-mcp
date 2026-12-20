@@ -77,10 +77,12 @@ const rate_limit_config = parse_rate_limit(process.env.RATE_LIMIT);
 if (!api_token)
     throw new Error('Cannot run MCP server without API_TOKEN env');
 
-async function base_request(config){
+async function base_request(config, check){
     let last_err;
     for (let attempt = 0; attempt <= base_max_retries; attempt++)
     {
+        // A retry can run before the deadline timer gets its next turn.
+        check?.();
         try {
             return await axios({...config, timeout: base_timeout});
         } catch(e){
@@ -201,7 +203,7 @@ addTool({
     }, ASSISTANT_RULES),
 });
 
-async function run_search(args, ctx, tool, signal){
+async function run_search(args, ctx, tool, signal, check){
     const response = await base_request({
         url: 'https://api.brightdata.com/request',
         method: 'POST',
@@ -209,7 +211,7 @@ async function run_search(args, ctx, tool, signal){
         headers: api_headers(ctx.clientName, tool),
         responseType: 'text',
         signal,
-    });
+    }, check);
     return parse_search_response(response.data, args.engine);
 }
 
@@ -366,9 +368,10 @@ addTool({
     },
     parameters: z.object({queries: z.array(search_schema).min(1).max(5)}),
     execute: tool_fn('search_engine_batch', async({queries}, ctx)=>
-        JSON.stringify(await search_batch({queries,
-            run: (q, signal)=>run_search(q, ctx, 'search_engine_batch',
-                signal),
+        JSON.stringify(await search_batch({queries, signal: ctx.signal,
+            started_at: ctx.started_at,
+            run: (q, signal, check)=>run_search(q, ctx, 'search_engine_batch',
+                signal, check),
             to_error: (e, q)=>error_text(e, SEARCH_RULES, q)}), null,
             2)),
 });
@@ -717,7 +720,7 @@ function tool_fn(name, fn, rules = []){
         };
         try {
             check_rate_limit();
-            if (name=='run_scraper')
+            if (name=='run_scraper' || name=='search_engine_batch')
                 extended_ctx.started_at = performance.now();
             let result = await fn(data, extended_ctx);
             if (page_content_tools.has(name))
