@@ -686,11 +686,19 @@ const typed_tools = new Set(['scraping_browser_type_ref',
 const hide_typed = (k, v)=>k=='text' || k=='value' ? '[redacted]' : v;
 
 function tool_fn(name, fn, rules = []){
+    // Both arguments and error messages can contain private snapshot IDs.
+    const collection = ['run_scraper', 'get_scraper_progress',
+        'get_scraper_results'].includes(name);
     return async(data, ctx)=>{
         const clientInfo = ctx.client_info;
         const clientName = clientInfo?.name || 'unknown-client';
-        console.error(`[%s] executing (client=%s) %s`, name, clientName,
-            JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
+        if (collection)
+            console.error('[%s] executing', name);
+        else
+        {
+            console.error(`[%s] executing (client=%s) %s`, name, clientName,
+                JSON.stringify(data, typed_tools.has(name) ? hide_typed : null));
+        }
         let ts = Date.now();
         const extended_ctx = {
             ...ctx,
@@ -712,9 +720,21 @@ function tool_fn(name, fn, rules = []){
             return wrap_external(name, result);
         }
         catch(e){
-            log_error(name, e);
             const message = error_text(e, [CALL_LIMIT_RULE, ...rules], data);
-            console.error(`[%s] error %s`, name, message);
+            if (collection)
+            {
+                const {step, error_code} = e;
+                const status = Number.isInteger(error_code) && error_code>=100
+                    && error_code<=599 ? error_code : 'unknown';
+                console.error('[%s] failed (step=%s, status=%s)', name,
+                    ['trigger', 'progress', 'results'].includes(step)
+                        ? step : 'call', status);
+            }
+            else
+            {
+                log_error(name, e);
+                console.error(`[%s] error %s`, name, message);
+            }
             throw new UserError(message);
         } finally {
             let dur = Date.now()-ts;

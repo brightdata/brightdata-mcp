@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {fileURLToPath} from 'node:url';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {create_scraper_run, strip_nulls} from '../src/scrapers/scraper_run.js';
 
 const send = (res, code, body)=>{
@@ -226,4 +229,42 @@ test('other 422 errors still throw', async t=>{
     const {sr, state} = await setup(t);
     state.fail.snapshot = 422;
     await assert.rejects(sr.results('s_1'), /HTTP 422/);
+});
+
+test('collection diagnostics omit inputs, snapshot IDs and upstream text',
+async t=>{
+    const snapshot_id = 'sd_canary';
+    const api = http.createServer((req, res)=>{
+        req.resume();
+        if (req.url.startsWith('/zone/get_active_zones'))
+            return send(res, 200, [{name: 'mcp_serp'}, {name: 'mcp_browser'}]);
+        if (req.url.startsWith('/datasets/v3/trigger'))
+            return send(res, 200, {snapshot_id});
+        send(res, 503, {error: 'body-canary'});
+    });
+    await new Promise(done=>api.listen(0, '127.0.0.1', done));
+    t.after(()=>api.close());
+    const client = new Client({name: 'client-canary', version: '1'});
+    const transport = new StdioClientTransport({command: process.execPath,
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js'],
+        stderr: 'pipe', env: {API_TOKEN: 'test',
+            __BRD_TEST_STUB_URL: 'http://127.0.0.1:'+api.address().port}});
+    let logs = '';
+    transport.stderr.on('data', buf=>{ logs += buf; });
+    try {
+        await client.connect(transport);
+        for (const name of ['run_scraper', 'get_scraper_progress',
+            'get_scraper_results'])
+        {
+            const args = name=='run_scraper' ? {dataset_id: 'gd_canary',
+                method: 'collect_by_url', input: [{url: 'https://canary.test'}]}
+                : {snapshot_id};
+            const result = await client.callTool({name, arguments: args});
+            assert.equal(result.isError, true);
+        }
+    } finally { await client.close(); }
+    assert.match(logs, /step=progress, status=503/);
+    assert.match(logs, /step=results, status=503/);
+    assert.doesNotMatch(logs, /canary/);
 });
