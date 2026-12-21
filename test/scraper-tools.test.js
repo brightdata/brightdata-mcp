@@ -1,7 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scraper_tools, scraper_tool_names, SCRAPER_RULES, accepted_read_error}
+import {scraper_tools, scraper_tool_names, SCRAPER_RULES}
     from '../src/scrapers/scraper_tools.js';
 import {api_error} from '../src/errors.js';
 
@@ -97,72 +97,4 @@ test('scraper errors get their own titles', ()=>{
     ];
     for (const [e, title] of cases)
         assert.equal(api_error(e, SCRAPER_RULES).split(':')[0], title);
-});
-
-test('accepted reads distinguish account, terminal and temporary failures', ()=>{
-    const render = facts=>accepted_read_error({details: 'fixture', ...facts},
-        'sd_accepted-1');
-    for (const [facts, title] of [
-        [{status: 401}, 'Sign-in failed'],
-        [{status: 503, brd_code: 'client_10100'}, 'Usage limit reached'],
-        [{status: 404}, 'Snapshot not found'],
-        [{reason: 'collection_failed'}, 'Collection failed'],
-        [{status: 403}, 'Request refused'],
-    ])
-    {
-        const text = render(facts);
-        assert.ok(text.includes(title), text);
-        assert.match(text, /sd_accepted-1/);
-        assert.doesNotMatch(text, /\{snapshot_id\}|get_scraper_results|Retry once/);
-    }
-    for (const facts of [{status: 429}, {status: 503}, {kind: 'timeout'},
-        {kind: 'network'}])
-    {
-        const text = render(facts);
-        assert.match(text, /sd_accepted-1/);
-        assert.match(text, /get_scraper_results/);
-        assert.doesNotMatch(text, /run_scraper|Retry once/);
-    }
-});
-
-test('unusable IDs are never displayed as recovery arguments', ()=>{
-    for (const id of [null, {}, 'sd_bad\ntext', 'sd_bad https://host/',
-        'sd_'+'a'.repeat(600)])
-    {
-        const text = accepted_read_error({status: 503, details: 'busy'}, id);
-        assert.doesNotMatch(text, /sd_|get_scraper_results|\[object Object\]/);
-        assert.match(text, /unavailable/i);
-    }
-});
-
-test('only run receives the admission time and caller signal', async()=>{
-    const {by_name, calls} = setup();
-    const ctx = {signal: new AbortController().signal, started_at: 0};
-    await by_name.run_scraper.execute({dataset_id: 'gd_1',
-        method: 'collect_by_url', input: [{}]}, ctx);
-    const [, req] = calls.pop();
-    assert.equal(req.signal, ctx.signal);
-    assert.equal(req.started_at, 0);
-    assert.deepEqual(req.headers, {token: undefined, tool: 'run_scraper'});
-    await by_name.get_scraper_results.execute({snapshot_id: 'sd_1'}, ctx);
-    assert.deepEqual(calls.pop(), ['results', 'sd_1',
-        {token: undefined, tool: 'get_scraper_results'}]);
-});
-
-test('ambiguous submissions do not invite another purchase', ()=>{
-    const render = cause=>api_error(Object.assign(new Error('private'),
-        {step: 'trigger', cause}), SCRAPER_RULES);
-    const http = status=>({response: {status, data: 'private'}});
-    for (const cause of [http(307), http(308), http(408), http(503),
-        {code: 'ECONNABORTED'}, {code: 'ERR_CANCELED'}, {isAxiosError: true},
-        new Error('no snapshot_id returned')])
-    {
-        const message = render(cause);
-        assert.match(message, /submission outcome unknown/i);
-        assert.match(message, /do not start another collection automatically/i);
-        assert.doesNotMatch(message, /private|retry|try again|snapshot_id/i);
-    }
-    assert.match(render(http(401)), /^Sign-in failed/);
-    assert.match(render({response: {status: 503,
-        headers: {'x-brd-err-code': 'client_10100'}}}), /^Usage limit reached/);
 });

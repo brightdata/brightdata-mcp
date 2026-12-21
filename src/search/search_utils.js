@@ -1,6 +1,5 @@
 'use strict'; /*jslint node:true es9:true*/
 import {z} from 'zod';
-import {open_budget} from '../call_budget.js';
 import {UserError, tool_error} from '../errors.js';
 
 export const search_batch_s = 55;
@@ -113,33 +112,33 @@ export const parse_search_response = (response_text, engine)=>{
     return clean_search_payload(data);
 };
 
-export const search_batch = async({queries, run, to_error, signal, started_at,
-    now, ms = search_batch_s*1000})=>
+export const search_batch = async({queries, run, to_error, signal: parent,
+    ms = search_batch_s*1000})=>
 {
-    const budget = open_budget({parent: signal, started_at, now, limit: ms});
+    const deadline = performance.now()+ms;
+    const timer = AbortSignal.timeout(ms);
+    const signal = parent ? AbortSignal.any([parent, timer]) : timer;
     const timeout = Object.assign(new Error(`no answer within ${ms/1000} s`),
         {name: 'TimeoutError'});
-    const search = async q=>{
+    const items = await Promise.all(queries.map(async q=>{
         const item = {query: q.query, engine: q.engine};
         try {
-            budget.check();
-            const result = await run(q, budget.signal, budget.check);
-            budget.check();
+            signal.throwIfAborted();
+            const result = await run(q, signal, deadline);
+            signal.throwIfAborted();
+            if (performance.now()>=deadline)
+                throw timeout;
             item.result = result;
         } catch(e){
-            if (!signal?.aborted)
-                item.error = to_error(budget.remaining() ? e : timeout, q);
+            if (parent?.aborted)
+                throw new UserError('Search batch canceled.');
+            const expired = timer.aborted || performance.now()>=deadline;
+            item.error = to_error(expired ? timeout : e, q);
         }
         return item;
-    };
-    try {
-        const items = await Promise.all(queries.map(search));
-        // Only a local timeout should deliver partial results for review.
-        if (signal?.aborted)
-            throw new UserError('Search batch canceled.');
-        const errors = new Set(items.map(item=>item.error));
-        if (items.every(item=>item.error) && errors.size==1)
-            throw new UserError(items[0].error);
-        return items;
-    } finally { budget.close(); }
+    }));
+    const errors = new Set(items.map(item=>item.error));
+    if (items.every(item=>item.error) && errors.size==1)
+        throw new UserError(items[0].error);
+    return items;
 };

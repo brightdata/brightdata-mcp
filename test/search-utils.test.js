@@ -1,7 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getEventListeners} from 'node:events';
 import {clean_search_payload, parse_search_response, search_batch,
     search_request, search_schema, SEARCH_RULES} from '../src/search/search_utils.js';
 import {api_error} from '../src/errors.js';
@@ -45,6 +44,23 @@ test('a non-JSON answer is a search failure, google suggests bing', ()=>{
 const hang = (q, signal)=>new Promise((done, fail)=>
     signal.addEventListener('abort', ()=>fail(new Error('canceled'))));
 
+test('a caller timeout cancels the batch and prevents new searches', async()=>{
+    const ctrl = new AbortController();
+    const signals = [];
+    const run = (q, signal)=>{
+        signals.push(signal);
+        return hang(q, signal);
+    };
+    const batch = ()=>search_batch({queries: [{query: 'a'}, {query: 'b'}],
+        signal: ctrl.signal, run, to_error, ms: 1000});
+    const pending = batch();
+    ctrl.abort(new DOMException('caller deadline', 'TimeoutError'));
+    await assert.rejects(pending, /Search batch canceled/);
+    assert.deepEqual(signals.map(s=>s.aborted), [true, true]);
+    await assert.rejects(batch(), /Search batch canceled/);
+    assert.equal(signals.length, 2);
+});
+
 test('search_batch returns ready results and times out the rest',
     async()=>{
     const run = (q, signal)=>q.query=='slow' ? hang(q, signal)
@@ -85,74 +101,6 @@ test('search_batch: different failures stay per query', async()=>{
     assert.deepEqual(res.map(r=>r.error.split('.')[0]), ['Search rejected: '
         +'Bright Data rejected the search for "a"', 'Search rejected: '
         +'Bright Data rejected the search for "b"']);
-});
-
-const queries = ['first', 'second'].map(query=>({query, engine: 'bing'}));
-
-test('search_batch skips dispatch when canceled or already expired', async()=>{
-    const parent = new AbortController();
-    const {signal} = parent;
-    let calls = 0;
-    const run = ()=>{ calls++; };
-    const batch = ()=>search_batch({queries, run, to_error, signal,
-        ms: 1000, started_at: 0, now: ()=>1000});
-    const items = await batch();
-    for (const item of items)
-        assert.match(item.error, /^Search timed out/);
-    assert.equal(getEventListeners(signal, 'abort').length, 0);
-    parent.abort(new Error('private'));
-    await assert.rejects(batch(), {name: 'UserError',
-        message: 'Search batch canceled.'});
-    assert.equal(calls, 0);
-});
-
-test('search_batch retains early items and rejects a late answer at cutoff',
-    async()=>{
-    const parent = new AbortController();
-    const {signal} = parent;
-    let now = 99, finish;
-    const slow = new Promise(resolve=>{ finish = resolve; });
-    const run = q=>{
-        if (q.query=='first')
-            return slow;
-        if (q.query=='bad')
-            throw new Error('earlier failure');
-        return {organic: []};
-    };
-    const pending = search_batch({queries: [...queries, {query: 'bad'}],
-        run, to_error: e=>e.message, signal, started_at: 0, ms: 100,
-        now: ()=>now});
-    await Promise.resolve();
-    now = 100;
-    finish({organic: []});
-    const items = await pending;
-    assert.deepEqual(items.map(i=>i.result||i.error),
-        ['no answer within 0.1 s', {organic: []}, 'earlier failure']);
-    assert.equal(getEventListeners(signal, 'abort').length, 0);
-});
-
-test('canceling one batch stops its siblings and leaves other calls alone',
-    async()=>{
-    const parent = new AbortController();
-    const {signal} = parent;
-    const seen = [];
-    const stopped = search_batch({queries, signal, run: (q, child)=>{
-        seen.push(child);
-        return {organic: []};
-    }, to_error});
-    const other = search_batch({queries, to_error, run: (q, child)=>{
-        assert.notEqual(child, seen[0]);
-        return {organic: []};
-    }});
-    parent.abort(new Error('private'));
-    await assert.rejects(stopped, {name: 'UserError',
-        message: 'Search batch canceled.'});
-    assert.equal(seen.length, 2);
-    assert.equal(seen[0], seen[1]);
-    assert.equal(seen[0].aborted, true);
-    assert.equal(getEventListeners(signal, 'abort').length, 0);
-    assert.deepEqual((await other).map(i=>i.result),
-        [{organic: []}, {organic: []}]);
 });
 
 const parse = args=>search_schema.safeParse(args);

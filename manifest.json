@@ -93,7 +93,7 @@
   },
   "compatibility": {
     "runtimes": {
-      "node": ">=20.0.0"
+      "node": ">=20.3.0"
     }
   }
 }

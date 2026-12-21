@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {fileURLToPath} from 'node:url';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {create_scraper_run, strip_nulls} from '../src/scrapers/scraper_run.js';
 
 const send = (res, code, body)=>{
@@ -11,6 +14,8 @@ const send = (res, code, body)=>{
 
 const route = (state, req, res, body)=>{
     const url = new URL(req.url, 'http://x'), path = url.pathname;
+    if (path=='/zone/get_active_zones')
+        return send(res, 200, [{name: 'mcp_serp'}, {name: 'mcp_browser'}]);
     state.paths.push(path);
     state.tags.push([req.headers['x-mcp-dataset-id'],
         req.headers['x-mcp-method']]);
@@ -18,6 +23,8 @@ const route = (state, req, res, body)=>{
         return send(res, state.fail[path.split('/')[3]], {error: 'boom'});
     if (path=='/datasets/v3/trigger')
     {
+        if (state.redirect)
+            return res.writeHead(state.redirect, {location: '/copy'}).end();
         state.trigger = {params: Object.fromEntries(url.searchParams),
             body: JSON.parse(body), auth: req.headers.authorization};
         const reply = state.no_id ? {} : {snapshot_id: 's_1'};
@@ -33,6 +40,8 @@ const route = (state, req, res, body)=>{
     }
     if (path=='/datasets/v3/snapshot/s_1')
     {
+        if (state.abort_read)
+            return state.abort_read();
         if (state.canceled)
             return send(res, 422, 'Snapshot is canceled');
         if (state.failed)
@@ -53,9 +62,11 @@ const setup = (t, opt = {})=>new Promise(done=>{
         req.on('end', ()=>route(state, req, res, body));
     });
     t.after(()=>server.close());
-    server.listen(0, '127.0.0.1', ()=>done({state, sr: create_scraper_run({
-        api_url: `http://127.0.0.1:${server.address().port}`, poll_ms: 5,
-        ...opt})}));
+    server.listen(0, '127.0.0.1', ()=>{
+        const api_url = 'http://127.0.0.1:'+server.address().port;
+        done({state, api_url,
+            sr: create_scraper_run({api_url, poll_ms: 5, ...opt})});
+    });
 });
 
 const headers = {Authorization: 'Bearer k'};
@@ -145,6 +156,63 @@ test('run waits until the snapshot is ready', async t=>{
     assert.equal(state.polls, 4);
 });
 
+const job = {dataset_id: 'gd_1', method: 'collect_by_url', input: [{}]};
+
+test('recover a failed read over MCP without triggering twice', async t=>{
+    const {state, api_url} = await setup(t);
+    const client = new Client({name: 'recovery', version: '1'});
+    t.after(()=>client.close());
+    await client.connect(new StdioClientTransport({command: process.execPath,
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        args: ['--import', './test/helpers/redirect-api.mjs', 'server.js'],
+        env: {API_TOKEN: 'test', __BRD_TEST_STUB_URL: api_url}}));
+    const run = async()=>(await client.callTool({name: 'run_scraper',
+        arguments: job})).content[0].text;
+    state.fail.snapshot = 503;
+    const message = await run();
+    assert.match(message, /get_scraper_results/);
+    assert.match(message, /Don't start another collection/);
+    const snapshot_id = message.match(/\bs_\d+\b/)?.[0];
+    assert.equal(snapshot_id, 's_1');
+    delete state.fail.snapshot;
+    const result = await client.callTool({name: 'get_scraper_results',
+        arguments: {snapshot_id}});
+    assert.match(result.content[0].text, /"status":"ready"/);
+    assert.deepEqual(state.paths, ['/datasets/v3/trigger',
+        '/datasets/v3/snapshot/s_1', '/datasets/v3/snapshot/s_1']);
+
+    state.fail.snapshot = 401;
+    assert.match(await run(), /s_1.*Sign-in failed/);
+    state.fail.snapshot = 404;
+    assert.match(await run(), /Snapshot not found.*s_1/);
+    delete state.fail.snapshot;
+    state.failed = true;
+    assert.match(await run(), /s_1.*Collection failed.*Don't start/);
+    state.fail.trigger = 403;
+    assert.match(await run(), /Request refused.*boom/);
+    state.fail.trigger = 429;
+    assert.match(await run(), /Rate limited.*boom/);
+});
+
+test('run does not replay a trigger on redirects', async t=>{
+    const {sr, state} = await setup(t);
+    for (const code of [307, 308])
+    {
+        state.redirect = code;
+        await assert.rejects(sr.run(job), {step: 'trigger', error_code: code});
+    }
+    assert.deepEqual(state.paths, Array(2).fill('/datasets/v3/trigger'));
+});
+
+test('an interrupted read keeps the accepted ID', async t=>{
+    const {sr, state} = await setup(t);
+    const ctrl = new AbortController();
+    state.abort_read = ()=>ctrl.abort();
+    await assert.rejects(sr.run({...job, signal: ctrl.signal}),
+        {snapshot_id: 's_1', error_code: 'ERR_CANCELED'});
+    assert.equal(state.paths.length, 2);
+});
+
 test('run tags trigger and snapshot calls with the scraper', async t=>{
     const {sr, state} = await setup(t);
     state.ready_after = 1;
@@ -166,9 +234,7 @@ test('run counts the trigger time against the wait', async t=>{
 });
 
 test('run returns the snapshot id when the wait runs out', async t=>{
-    // Advance the clock by 10 ms per poll so a busy runner cannot spend
-    // the entire window on the first HTTP request.
-    const {sr, state} = await setup(t, {now: ()=>state.polls*10});
+    const {sr, state} = await setup(t);
     state.ready_after = Infinity;
     const res = await sr.run({dataset_id: 'gd_1', method: 'collect_by_url',
         input: {url: 'https://a.com'}, wait_ms: 30});
@@ -198,26 +264,6 @@ for (const [step, call] of [
         });
     }
 }
-
-test('only a failed read inside run carries the accepted ID', async t=>{
-    const {sr, state} = await setup(t);
-    const run = ()=>sr.run({dataset_id: 'gd_1', method: 'collect_by_url',
-        input: {}, headers});
-    state.fail.snapshot = 404;
-    await assert.rejects(run(), e=>{
-        assert.equal(e.accepted_snapshot_id, 's_1');
-        assert.ok(!Object.keys(e).includes('accepted_snapshot_id'));
-        assert.equal(e.step, 'results');
-        assert.equal(e.reason, 'snapshot_not_found');
-        assert.equal(e.error_code, 404);
-        assert.equal(e.cause.response.status, 404);
-        return true;
-    });
-    const no_receipt = e=>!Object.hasOwn(e, 'accepted_snapshot_id');
-    await assert.rejects(sr.results('s_1', headers), no_receipt);
-    state.fail.trigger = 503;
-    await assert.rejects(run(), no_receipt);
-});
 
 test('trigger without snapshot_id is an error', async t=>{
     const {sr, state} = await setup(t);
