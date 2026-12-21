@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {Browser_session} from '../src/browser/browser_session.js';
+import {read_cdp_port} from './helpers/stub-server.js';
 import {Aria_snapshot_filter} from '../src/browser/aria_snapshot_filter.js';
 
 // Parse emitted fixture refs, not the attributes used internally by the locator.
@@ -53,8 +54,7 @@ test('filtered snapshot references preserve targets over real CDP', {
         headless: true,
         args: ['--remote-debugging-port=0'],
     });
-    const [port] = (await readFile(path.join(profile, 'DevToolsActivePort'),
-        'utf8')).trim().split('\n');
+    const port = await read_cdp_port(profile);
     assert.match(port, /^\d+$/);
     assert.ok(Number(port)>0 && Number(port)<65536, 'valid CDP port');
     const new_session = (Session=Browser_session)=>{
