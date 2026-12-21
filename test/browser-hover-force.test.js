@@ -2,7 +2,7 @@
 import test, {mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +12,7 @@ import {Browser_session} from '../src/browser/browser_session.js';
 import {tools} from '../src/browser/browser_tools.js';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {start_stub_server, close_stub_server}
+import {start_stub_server, close_stub_server, read_cdp_port}
     from './helpers/stub-server.js';
 
 const repo_root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
@@ -67,11 +67,7 @@ test('hover_ref and click_ref force act on a real page', {
         headless: true,
         args: ['--remote-debugging-port=0'],
     });
-    // Chromium writes the file after launch returns
-    const port_file = path.join(profile, 'DevToolsActivePort');
-    for (let i = 0; i<100 && !existsSync(port_file); i++)
-        await new Promise(done=>setTimeout(done, 100));
-    const [port] = (await readFile(port_file, 'utf8')).trim().split('\n');
+    const port = await read_cdp_port(profile);
     session = new Browser_session({cdp_endpoint: `http://127.0.0.1:${port}`});
     const page = await session.get_page();
     await page.setViewportSize({width: 1100, height: 800});
@@ -167,10 +163,7 @@ test('browser tools answer through the server, screenshot is an image', {
         close_stub_server(stub);
         await rm(profile, {recursive: true, force: true});
     });
-    const port_file = path.join(profile, 'DevToolsActivePort');
-    for (let i = 0; i<100 && !existsSync(port_file); i++)
-        await new Promise(done=>setTimeout(done, 100));
-    const [port] = (await readFile(port_file, 'utf8')).trim().split('\n');
+    const port = await read_cdp_port(profile);
     const stub_url = `http://127.0.0.1:${stub.address().port}`;
     const env = {...process.env, API_TOKEN: 'browser-test-token',
         __BRD_TEST_STUB_URL: stub_url,

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.2.0] - 2026-12-21
+
+### Removed
+- Tool groups and tool selection. The `GROUPS` and `TOOLS` environment
+  variables are gone, and the server always enables all tools. Remove
+  these variables from your configuration.
+
+### Changed
+- Browser click and hover timeout is 30 seconds, up from 5.
+
 ## [5.1.0] - 2026-12-15
 
 ### Added
