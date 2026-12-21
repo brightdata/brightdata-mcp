@@ -704,6 +704,7 @@ function tool_fn(name, fn, rules = []){
             ...ctx,
             clientInfo,
             clientName,
+            ...collection && {tool_meta: {}},
         };
         try {
             check_rate_limit();
@@ -720,21 +721,23 @@ function tool_fn(name, fn, rules = []){
             return wrap_external(name, result);
         }
         catch(e){
-            const message = error_text(e, [CALL_LIMIT_RULE, ...rules], data);
             if (collection)
             {
                 const {step, error_code} = e;
+                const kind = e.reason==='call_limit' ? 'call_limit'
+                    : ctx.signal?.aborted ? 'canceled'
+                    : extended_ctx.tool_meta.error_kind||'other';
                 const status = Number.isInteger(error_code) && error_code>=100
-                    && error_code<=599 ? error_code : 'unknown';
-                console.error('[%s] failed (step=%s, status=%s)', name,
+                    && error_code<=599 ? `, status=${error_code}` : '';
+                console.error('[%s] failed (step=%s%s, kind=%s)', name,
                     ['trigger', 'progress', 'results'].includes(step)
-                        ? step : 'call', status);
+                        ? step : 'call', status, kind);
             }
             else
-            {
                 log_error(name, e);
+            const message = error_text(e, [CALL_LIMIT_RULE, ...rules], data);
+            if (!collection)
                 console.error(`[%s] error %s`, name, message);
-            }
             throw new UserError(message);
         } finally {
             let dur = Date.now()-ts;

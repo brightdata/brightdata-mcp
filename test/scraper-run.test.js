@@ -240,6 +240,12 @@ async t=>{
             return send(res, 200, [{name: 'mcp_serp'}, {name: 'mcp_browser'}]);
         if (req.url.startsWith('/datasets/v3/trigger'))
             return send(res, 200, {snapshot_id});
+        if (req.url.startsWith('/datasets/v3/progress'))
+        {
+            res.setHeader('client', 'client_10030');
+            return send(res, 403, {error: 'body-canary'});
+        }
+        res.setHeader('x-brd-err-code', 'header-canary');
         send(res, 503, {error: 'body-canary'});
     });
     await new Promise(done=>api.listen(0, '127.0.0.1', done));
@@ -264,7 +270,10 @@ async t=>{
             assert.equal(result.isError, true);
         }
     } finally { await client.close(); }
-    assert.match(logs, /step=progress, status=503/);
-    assert.match(logs, /step=results, status=503/);
-    assert.doesNotMatch(logs, /canary/);
+    assert.doesNotMatch(logs, /canary|client_10030/);
+    const read = 'failed (step=results, status=503, kind=http)';
+    assert.ok(logs.includes('[run_scraper] '+read));
+    assert.ok(logs.includes('[get_scraper_results] '+read));
+    assert.ok(logs.includes('[get_scraper_progress] failed '
+        +'(step=progress, status=403, kind=ip_restricted)'));
 });

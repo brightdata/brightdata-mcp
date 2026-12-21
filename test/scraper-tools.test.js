@@ -67,7 +67,7 @@ test('run_scraper rejects an empty input list', ()=>{
 
 test('tools record the scraper and failed step in tool_meta', async()=>{
     const err = Object.assign(new Error('x'), {step: 'trigger',
-        error_code: 401});
+        error_code: 401, cause: {response: {status: 401}}});
     const {call, tool_meta} = setup({run: async()=>{ throw err; }});
     await call('get_scraper_details', {dataset_id: 'gd_1',
         method: 'collect_by_url'});
@@ -76,7 +76,24 @@ test('tools record the scraper and failed step in tool_meta', async()=>{
     await assert.rejects(call('run_scraper', {dataset_id: 'gd_2',
         method: 'collect_by_url', input: [{url: 'u'}]}), err);
     assert.deepEqual(tool_meta, {dataset_id: 'gd_2',
-        method: 'collect_by_url', failed_step: 'trigger', error_code: 401});
+        method: 'collect_by_url', failed_step: 'trigger', error_code: 401,
+        error_kind: 'http'});
+});
+
+test('scraper diagnostics distinguish failure kinds', async()=>{
+    for (const [kind, fields] of [
+        ['timeout', {cause: {code: 'ECONNABORTED'}}],
+        ['network', {cause: {isAxiosError: true}}],
+        ['collection_failed', {reason: 'collection_failed'}],
+        ['usage_limit', {cause: {response: {status: 403,
+            headers: {'x-brd-err-code': 'client_10100'}}}}],
+    ])
+    {
+        const err = Object.assign(new Error('private'), fields);
+        const {call, tool_meta} = setup({results: async()=>{ throw err; }});
+        await assert.rejects(call('get_scraper_results', {snapshot_id: 's_1'}));
+        assert.equal(tool_meta.error_kind, kind);
+    }
 });
 
 test('scraper errors get their own titles', ()=>{

@@ -1,4 +1,5 @@
 'use strict'; /*jslint node:true es9:true*/
+import {read_error} from '../errors.js';
 import {z} from 'zod';
 
 export const scraper_tool_names = ['search_scrapers', 'get_scraper_details',
@@ -43,6 +44,14 @@ const method = z.string().describe('One of the scraper collection_methods, '
     +'exactly as listed (some names are misspelled on purpose)');
 const snapshot_id = z.string().describe('snapshot_id from run_scraper');
 
+// Classify the original error before it becomes a caller-facing message.
+const failure_kind = e=>{
+    const {brd_code, kind, reason} = read_error(e);
+    return brd_code==='client_10030' ? 'ip_restricted'
+        : brd_code==='client_10100' ? 'usage_limit'
+        : reason==='collection_failed' ? 'collection_failed' : kind;
+};
+
 export function scraper_tools({catalog, runner, tool_fn, headers}){
     const tool = (name, title, description, parameters, fn)=>({name,
         description, annotations: annotations(name, title),
@@ -54,6 +63,8 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
             try {
                 return JSON.stringify(await fn(data, headers(ctx, name)));
             } catch(e){
+                if (ctx.tool_meta)
+                    meta.error_kind = failure_kind(e);
                 Object.assign(meta, {failed_step: e.step,
                     error_code: e.error_code});
                 throw e;
