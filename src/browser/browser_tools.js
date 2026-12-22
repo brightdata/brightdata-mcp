@@ -576,7 +576,8 @@ const run_in_session = async(tool, name, args, ctx)=>{
     if (busy.has(name))
     {
         throw new UserError('Browser session is busy. Wait for the current '
-            +'action to finish or use another session for an independent task.');
+            +'action to finish, then retry. For an independent task, use '
+            +'another session name.');
     }
     // Count names still opening without counting active browsers twice.
     if (!browsers.has(name)
