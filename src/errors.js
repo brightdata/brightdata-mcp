@@ -36,7 +36,14 @@ export const ACCOUNT_RULES = [
             +'token.'},
 ];
 
+// the proxy refuses the tunnel (403) to a domain on Bright Data's blacklist
+export const domain_blocked = {title: 'Domain blocked',
+    details: /tunneling socket .*statusCode=403|You tried to target .* blocked/,
+    what: 'The target domain is blocked on the Bright Data platform',
+    todo: 'Retrying won\'t help; use another source.'};
+
 export const DEFAULT_RULES = [
+    domain_blocked,
     {kind: 'timeout', title: 'Timed out',
         what: 'The request didn\'t finish in time', todo: 'Retry once.'},
     {kind: 'network', title: 'Connection failed',

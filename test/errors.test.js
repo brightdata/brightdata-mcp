@@ -57,6 +57,12 @@ test('api_error builds the full line', ()=>{
         +'down');
 });
 
+test('a blocked target domain is a global rule', ()=>{
+    assert.equal(title(api_error(http(403, 'Forbidden: You tried to target '
+        +'a.example but got blocked. It can be related to your settings'))),
+        'Domain blocked');
+});
+
 test('details fall back to the status, then the message', ()=>{
     assert.equal(read_error(http(502)).details, 'HTTP 502');
     assert.equal(read_error(new Error('boom')).details, 'boom');

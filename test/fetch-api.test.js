@@ -53,6 +53,9 @@ test('to_page maps API error codes', ()=>{
     assert.match(err('proxy', 'Access denied'),
         /^Fetch failed: .* Details: Access denied$/);
     assert.match(err('bad_cmd_arg'), /^URL not allowed: /);
+    assert.match(err('proxy_config', 'Crawler error: tunneling socket could '
+        +'not be established, statusCode=403'),
+        /^Domain blocked: .* blocked on the Bright Data platform\. Retrying/);
     assert.match(err('bucket_rate_limit'),
         /^Site rate limited: a.example is/);
     assert.equal(err('weird', 'raw text'), 'Fetch failed: https://a.example/ '
