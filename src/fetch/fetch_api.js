@@ -1,6 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
-import {UserError, api_error, describe, read_error, read_record}
-    from '../errors.js';
+import {UserError, api_error, describe, domain_blocked, read_error,
+    read_record} from '../errors.js';
 
 export const fetch_dataset_id = 'gd_m6gjtfmeh43we6cqc';
 export const fetch_formats = {markdown: 'markdown', text: 'html2text',
@@ -85,6 +85,7 @@ const COUNTRY_RULES = [
 
 const PAGE_RULES = [
     site_not_found,
+    domain_blocked,
     {page: 'dead_page', title: 'Page not found',
         what: '{url} does not exist (404)',
         todo: 'Check the URL; retrying won\'t help.'},

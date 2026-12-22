@@ -13,7 +13,7 @@ const browser_filtered_snapshot = process.env.BROWSER_FILTERED_SNAPSHOT=='on';
 const IDLE_MS = Number(process.env.MCP_BROWSER_IDLE_MS || 4*60*1000);
 const MAX_AGE_MS = Number(process.env.MCP_BROWSER_MAX_AGE_MS || 58*60*1000);
 const RESET_KEEP_MS = 30*60*1000;
-const MAX_PER_TOKEN = Number(process.env.MCP_BROWSER_MAX_PER_TOKEN || 25);
+const MAX_PER_TOKEN = Number(process.env.MCP_BROWSER_MAX_PER_TOKEN || 50);
 
 // one browser per session name; the name of the running tool call
 const browsers = new Map();
