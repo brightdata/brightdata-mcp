@@ -45,9 +45,8 @@ const read_failed = {title: 'Result read failed',
 function result_read_error(e){
     const {snapshot_id, error_code} = e;
     const refused = error_code>=400 && error_code<500 && error_code!=429;
-    const message = e.reason=='collection_failed'
-        ? 'Collection failed. Don\'t start another collection.'
-        : api_error(e, refused ? SCRAPER_RULES : [read_failed], {snapshot_id});
+    const message = api_error(e, refused || e.reason ? SCRAPER_RULES
+        : [read_failed], {snapshot_id});
     const text = e.reason=='snapshot_not_found' ? message
         : `Snapshot ID: ${snapshot_id}. ${message}`;
     return Object.assign(new UserError(text), {step: 'results', error_code});

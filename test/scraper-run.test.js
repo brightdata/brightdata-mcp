@@ -187,7 +187,7 @@ test('recover a failed read over MCP without triggering twice', async t=>{
     assert.match(await run(), /Snapshot not found.*s_1/);
     delete state.fail.snapshot;
     state.failed = true;
-    assert.match(await run(), /s_1.*Collection failed.*Don't start/);
+    assert.match(await run(), /s_1.*Collection failed.*Retry once/);
     state.fail.trigger = 403;
     assert.match(await run(), /Request refused.*boom/);
     state.fail.trigger = 429;

@@ -126,8 +126,6 @@ export const search_batch = async({queries, run, to_error, signal: parent,
             signal.throwIfAborted();
             const result = await run(q, signal, deadline);
             signal.throwIfAborted();
-            if (performance.now()>=deadline)
-                throw timeout;
             item.result = result;
         } catch(e){
             if (parent?.aborted)
