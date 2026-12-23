@@ -73,10 +73,14 @@ const rate_limit_config = parse_rate_limit(process.env.RATE_LIMIT);
 if (!api_token)
     throw new Error('Cannot run MCP server without API_TOKEN env');
 
-async function base_request(config){
+async function base_request(config, deadline = Infinity){
     let last_err;
     for (let attempt = 0; attempt <= base_max_retries; attempt++)
     {
+        config.signal?.throwIfAborted();
+        // A retry can run before a due timeout callback gets its turn.
+        if (performance.now()>=deadline)
+            throw new DOMException('Search timed out', 'TimeoutError');
         try {
             return await axios({...config, timeout: base_timeout});
         } catch(e){
@@ -197,7 +201,7 @@ addTool({
     }, ASSISTANT_RULES),
 });
 
-async function run_search(args, ctx, tool, signal){
+async function run_search(args, ctx, tool, signal, deadline){
     const response = await base_request({
         url: 'https://api.brightdata.com/request',
         method: 'POST',
@@ -205,7 +209,7 @@ async function run_search(args, ctx, tool, signal){
         headers: api_headers(ctx.clientName, tool),
         responseType: 'text',
         signal,
-    });
+    }, deadline);
     return parse_search_response(response.data, args.engine);
 }
 
@@ -362,9 +366,9 @@ addTool({
     },
     parameters: z.object({queries: z.array(search_schema).min(1).max(5)}),
     execute: tool_fn('search_engine_batch', async({queries}, ctx)=>
-        JSON.stringify(await search_batch({queries,
-            run: (q, signal)=>run_search(q, ctx, 'search_engine_batch',
-                signal),
+        JSON.stringify(await search_batch({queries, signal: ctx.signal,
+            run: (q, signal, deadline)=>run_search(q, ctx,
+                'search_engine_batch', signal, deadline),
             to_error: (e, q)=>error_text(e, SEARCH_RULES, q)}), null,
             2)),
 });

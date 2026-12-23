@@ -1,7 +1,9 @@
 'use strict'; /*jslint node:true es9:true*/
 import axios from 'axios';
+import {setTimeout as sleep} from 'node:timers/promises';
 
 const API_URL = 'https://api.brightdata.com';
+const RUN_MS = 45000;
 const PENDING = ['starting', 'running', 'building'];
 const DISCOVER = 'discover_by_';
 const enc = encodeURIComponent;
@@ -51,28 +53,30 @@ export function create_scraper_run(opt = {}){
     const api_url = opt.api_url||API_URL;
     const poll_ms = opt.poll_ms||2000;
     const trigger = async({dataset_id, method, input, limit_per_input = 10,
-        custom_output_fields, headers})=>
+        custom_output_fields, headers}, {signal, maxRedirects} = {})=>
     {
         const discover = method.startsWith(DISCOVER) && {type: 'discover_new',
             discover_by: method.slice(DISCOVER.length), limit_per_input};
-        const res = await call('trigger', {method: 'POST',
+        const res = await call('trigger', {method: 'POST', signal, maxRedirects,
             url: `${api_url}/datasets/v3/trigger`, headers,
             params: {dataset_id, include_errors: true, ...discover,
                 ...custom_output_fields && {custom_output_fields}},
             data: [].concat(input)});
-        if (!res.data?.snapshot_id)
+        const id = res.data?.snapshot_id;
+        if (typeof id!='string' || !id || /\s/.test(id))
             throw api_error('trigger', new Error('no snapshot_id returned'));
-        return res.data.snapshot_id;
+        return id;
     };
     const progress = async(snapshot_id, headers)=>{
         const res = await call('progress', {headers,
             url: `${api_url}/datasets/v3/progress/${enc(snapshot_id)}`});
         return res.data;
     };
-    const results = async(snapshot_id, headers)=>{
+    const results = async(snapshot_id, headers, signal)=>{
         let res;
         try {
-            res = await call('results', {headers, params: {format: 'json'},
+            res = await call('results', {headers, signal,
+                params: {format: 'json'},
                 url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}`,
                 ...opt.max_bytes && {maxContentLength: opt.max_bytes}});
         } catch(e){
@@ -95,17 +99,37 @@ export function create_scraper_run(opt = {}){
         await call('cancel', {method: 'POST', headers,
             url: `${api_url}/datasets/v3/snapshot/${enc(snapshot_id)}/cancel`});
     };
-    const run = async({wait_ms = 45000, headers, ...req})=>{
-        const deadline = Date.now()+wait_ms;
+    const run = async({wait_ms = RUN_MS, headers, signal: parent, ...req})=>{
+        const start = performance.now();
+        const timer = AbortSignal.timeout(RUN_MS);
+        const signal = parent ? AbortSignal.any([parent, timer]) : timer;
+        // A short polling window still permits the first result read.
+        const poll_until = start+Math.min(wait_ms, RUN_MS);
         const h = {...headers, 'x-mcp-dataset-id': req.dataset_id,
             'x-mcp-method': req.method};
-        const snapshot_id = await trigger({...req, headers: h});
+        const snapshot_id = await trigger({...req, headers: h},
+            {signal, maxRedirects: 0});
         for (;;)
         {
-            const res = await results(snapshot_id, h);
-            if (res.status=='ready' || Date.now()+poll_ms>deadline)
+            let res;
+            try {
+                if (performance.now()>=start+RUN_MS)
+                    throw new DOMException('Read timed out', 'TimeoutError');
+                res = await results(snapshot_id, h, signal);
+            } catch(e){
+                e.snapshot_id = snapshot_id;
+                throw e;
+            }
+            if (res.status!='running' || performance.now()+poll_ms>=poll_until)
                 return res;
-            await new Promise(done=>setTimeout(done, poll_ms));
+            try { await sleep(poll_ms, undefined, {signal}); }
+            catch(e){
+                if (parent?.aborted || !timer.aborted)
+                    throw e;
+                return res;
+            }
+            if (performance.now()>=poll_until)
+                return res;
         }
     };
     return {trigger, progress, results, cancel, run};

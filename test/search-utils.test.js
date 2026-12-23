@@ -1,6 +1,7 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
 import {clean_search_payload, parse_search_response, search_batch,
     search_request, search_schema, SEARCH_RULES} from '../src/search/search_utils.js';
 import {api_error} from '../src/errors.js';
@@ -41,8 +42,25 @@ test('a non-JSON answer is a search failure, google suggests bing', ()=>{
         +'engine bing.');
 });
 
-const hang = (q, signal)=>new Promise((done, fail)=>
-    signal.addEventListener('abort', ()=>fail(new Error('canceled'))));
+// A pending I/O operation keeps Node alive. AbortSignal.timeout alone doesn't.
+const hang = (q, signal)=>delay(2000, undefined, {signal});
+
+test('a caller timeout cancels the batch and prevents new searches', async()=>{
+    const ctrl = new AbortController();
+    const signals = [];
+    const run = (q, signal)=>{
+        signals.push(signal);
+        return hang(q, signal);
+    };
+    const batch = ()=>search_batch({queries: [{query: 'a'}, {query: 'b'}],
+        signal: ctrl.signal, run, to_error, ms: 1000});
+    const pending = batch();
+    ctrl.abort(new DOMException('caller deadline', 'TimeoutError'));
+    await assert.rejects(pending, /Search batch canceled/);
+    assert.deepEqual(signals.map(s=>s.aborted), [true, true]);
+    await assert.rejects(batch(), /Search batch canceled/);
+    assert.equal(signals.length, 2);
+});
 
 test('search_batch returns ready results and times out the rest',
     async()=>{

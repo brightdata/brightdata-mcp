@@ -1,5 +1,6 @@
 'use strict'; /*jslint node:true es9:true*/
 import {z} from 'zod';
+import {api_error, UserError} from '../errors.js';
 
 export const scraper_tool_names = ['search_scrapers', 'get_scraper_details',
     'run_scraper', 'get_scraper_progress', 'get_scraper_results',
@@ -16,6 +17,10 @@ export const COLLECTION_RULES = [
 ];
 
 export const SCRAPER_RULES = [
+    {step: 'trigger', kind: /^(timeout|network)$/,
+        title: 'Submission interrupted',
+        what: 'Bright Data may have received the request',
+        todo: 'Check existing runs before submitting again.'},
     {reason: 'scraper_not_found', title: 'Scraper not found',
         what: 'No scraper has dataset_id {dataset_id}',
         todo: 'Call search_scrapers to find the right dataset_id.'},
@@ -31,6 +36,21 @@ export const SCRAPER_RULES = [
         todo: 'Use the snapshot_id that run_scraper returned.'},
     ...COLLECTION_RULES,
 ];
+
+const read_failed = {title: 'Result read failed',
+    what: 'Call get_scraper_results with this snapshot_id',
+    todo: 'Don\'t start another collection.', no_details: true};
+
+// Keep the receipt even when an account rule takes priority over retry advice.
+function result_read_error(e){
+    const {snapshot_id, error_code} = e;
+    const refused = error_code>=400 && error_code<500 && error_code!=429;
+    const message = api_error(e, refused || e.reason ? SCRAPER_RULES
+        : [read_failed], {snapshot_id});
+    const text = e.reason=='snapshot_not_found' ? message
+        : `Snapshot ID: ${snapshot_id}. ${message}`;
+    return Object.assign(new UserError(text), {step: 'results', error_code});
+}
 
 const annotations = (name, title)=>{
     const job = name=='run_scraper';
@@ -52,10 +72,12 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
             Object.assign(meta, {dataset_id: data.dataset_id,
                 method: data.method});
             try {
-                return JSON.stringify(await fn(data, headers(ctx, name)));
+                return JSON.stringify(await fn(data, headers(ctx, name), ctx));
             } catch(e){
                 Object.assign(meta, {failed_step: e.step,
                     error_code: e.error_code});
+                if (name=='run_scraper' && e.snapshot_id)
+                    throw result_read_error(e);
                 throw e;
             }
         }, SCRAPER_RULES),
@@ -88,7 +110,7 @@ export function scraper_tools({catalog, runner, tool_fn, headers}){
         {dataset_id, method, input: z.array(z.object({}).catchall(z.any()))
             .min(1), limit_per_input: z.number().int().min(1).max(1000)
             .optional().default(10).describe('discover_by_* only')},
-        (d, h)=>runner.run({...d, headers: h})),
+        (d, h, {signal})=>runner.run({...d, headers: h, ...signal && {signal}})),
         tool('get_scraper_progress', 'Get Scraper Progress', 'Status of a '
             +'run: starting, running, ready, failed or canceled.',
         {snapshot_id}, (d, h)=>runner.progress(d.snapshot_id, h)),
