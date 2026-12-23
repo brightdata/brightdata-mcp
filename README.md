@@ -36,7 +36,7 @@ The Bright Data MCP server gives AI agents real-time access to public web data. 
 
 - **Web search** — Bing and Google results as structured data
 - **Page scraping (Fetch API)** — any URL as Markdown, text, HTML or JSON-LD. Long pages can be read in parts
-- **Structured data (Web Scraper API)** — clean JSON from 1,200+ pre-built scrapers: Amazon, LinkedIn, Instagram, TikTok, YouTube, X, Reddit, Facebook, Crunchbase, Zillow, npm, PyPI and more, without parsing HTML. Six tools find and run any of them
+- **Structured data (Web Scraper API)** — clean JSON from thousands of pre-built scrapers: Amazon, LinkedIn, Instagram, TikTok, YouTube, X, Reddit, Facebook, Crunchbase, Zillow, npm, PyPI and more, without parsing HTML. Six tools find and run any of them
 - **Business Search** — find companies or people (LinkedIn data) by description or criteria, ranked, in one call
 - **Dataset Marketplace** — exact filters on Bright Data's pre-collected datasets (Amazon, Airbnb, Zillow and more), billed per record
 - **Browser automation** — navigate, click, type, screenshot, and read pages in a remote browser session
@@ -224,7 +224,7 @@ Every account includes a recurring monthly free tier. **No credit card or commit
 What's included free:
 
 - Fetch any webpage and extract as Markdown
-- Access to 60+ pre-built scrapers for popular domains
+- Access to thousands of pre-built scrapers for popular domains
 - Web search (Bing, Google)
 - Browser automation
 - Geo-targeting
@@ -378,7 +378,7 @@ Notes on scraper runs:
 <details>
 <summary><b>Web Scraper API — 6 tools</b></summary>
 
-Search and run any of Bright Data's 1,200+ pre-built scrapers. The scraper list is loaded from `docs.brightdata.com/scrapers.json` and refreshed daily. Available on both the hosted and the local server.
+Search and run any of Bright Data's thousands of pre-built scrapers. The scraper list is loaded from `docs.brightdata.com/scrapers.json` and refreshed daily. Available on both the hosted and the local server.
 
 Typical flow: `search_scrapers` → `get_scraper_details` → `run_scraper`. Runs are billed per record; `discover_by_*` methods collect up to `limit_per_input` records per input (default 10).
 
