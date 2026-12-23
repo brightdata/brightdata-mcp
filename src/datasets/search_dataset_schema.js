@@ -10,6 +10,9 @@ export const DATASET_IDS = [
 export const dataset_id_schema = z.enum(DATASET_IDS);
 
 export const DATASET_RULES = [
+    {reason: 'unknown_fields', title: 'Fields not found',
+        what: 'None of the requested fields were present in these records',
+        todo: 'Call list_dataset_fields to check the available names.'},
     {details: /unsupported filter/i, title: 'Filter rejected',
         what: 'The dataset doesn\'t support this filter',
         todo: 'Call list_dataset_fields for valid field names, fix the '
