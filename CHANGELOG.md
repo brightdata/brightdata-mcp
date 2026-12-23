@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Parallel calls on the same browser session are now refused. Previously,
+  they ran together. Calls on different sessions can still run in parallel.
+
 ## [5.2.0] - 2026-12-21
 
 ### Removed

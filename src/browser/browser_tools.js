@@ -2,6 +2,7 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {z} from 'zod';
 import axios from 'axios';
+import {UserError} from '../errors.js';
 import {Browser_session} from './browser_session.js';
 import {max_chars} from '../fetch/fetch_api.js';
 let browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
@@ -17,7 +18,7 @@ const MAX_PER_TOKEN = Number(process.env.MCP_BROWSER_MAX_PER_TOKEN || 50);
 // one browser per session name; the name of the running tool call
 const browsers = new Map();
 const resets = new Map();
-const busy = new Map();
+const busy = new Set();
 const current_name = new AsyncLocalStorage();
 
 const require_browser = async country=>{
@@ -28,12 +29,6 @@ const require_browser = async country=>{
         return entry.session;
     if (entry)
         await entry.session.close();
-    else if (browsers.size>=MAX_PER_TOKEN)
-    {
-        throw new Error(`Too many browsers: this API key has ${MAX_PER_TOKEN} `
-            +'browsers open. Reuse a session name, or wait '
-            +`${minutes(IDLE_MS)} until an unused one closes.`);
-    }
     const session = new Browser_session({
         cdp_endpoint: await calculate_cdp_endpoint(want),
     });
@@ -46,7 +41,7 @@ const require_browser = async country=>{
 export const sweep_browsers = now=>{
     for (const [name, entry] of browsers)
     {
-        const reason = busy.get(name) ? null
+        const reason = busy.has(name) ? null
             : now-entry.opened_at>=MAX_AGE_MS ? 'max_age'
             : now-entry.last_used>=IDLE_MS ? 'idle' : null;
         if (!reason)
@@ -578,7 +573,21 @@ const run_in_session = async(tool, name, args, ctx)=>{
             +`closed after ${reset_reason(reset)}. Call `
             +'scraping_browser_navigate again, then continue.');
     }
-    busy.set(name, (busy.get(name)||0)+1);
+    if (busy.has(name))
+    {
+        throw new UserError('Browser session is busy. Wait for the current '
+            +'action to finish, then retry. For an independent task, use '
+            +'another session name.');
+    }
+    // Count names still opening without counting active browsers twice.
+    if (!browsers.has(name)
+        && new Set([...browsers.keys(), ...busy]).size>=MAX_PER_TOKEN)
+    {
+        throw new Error(`Too many browsers: this API key has ${MAX_PER_TOKEN} `
+            +'browsers open. Reuse a session name, or wait '
+            +`${minutes(IDLE_MS)} until an unused one closes.`);
+    }
+    busy.add(name);
     try {
         const result = await tool.execute(args, ctx);
         if (!reset)
@@ -587,7 +596,7 @@ const run_in_session = async(tool, name, args, ctx)=>{
         return 'Note: the earlier browser of this session closed after '
             +`${reset_reason(reset)}; this is a new browser.\n${result}`;
     } finally {
-        busy.set(name, busy.get(name)-1);
+        busy.delete(name);
         const entry = browsers.get(name);
         if (entry)
             entry.last_used = Date.now();

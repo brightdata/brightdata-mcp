@@ -93,7 +93,7 @@ test('an idle browser closes at 4 min; the next call is told', async()=>{
         session: 'idle'}), /^Note/);
 });
 
-test('a browser closes at 58 min, but not during a call', async()=>{
+test('a busy browser survives expiry and a competing country change', async()=>{
     await navigate({url: 'https://f.example/', session: 'old'});
     const first = opened.at(-1);
     let open_gate;
@@ -101,9 +101,12 @@ test('a browser closes at 58 min, but not during a call', async()=>{
     const running = navigate({url: 'https://g.example/', session: 'old'});
     sweep_browsers(Date.now()+58*MIN);
     assert.ok(!closed.includes(first));
+    const change = assert.rejects(navigate({url: 'https://g.example/',
+        session: 'old', country: 'GB'}), /session is busy/);
     open_gate();
     goto_gate = undefined;
-    await running;
+    await Promise.all([running, change]);
+    assert.ok(!closed.includes(first));
     sweep_browsers(Date.now()+58*MIN);
     assert.ok(closed.includes(first));
     assert.match(await navigate({url: 'https://f.example/', session: 'old'}),
@@ -120,4 +123,20 @@ test('the 51st session name of an API key is refused', async()=>{
     assert.equal(await get_text({session: 'n0'}), 'text of https://i.example/');
     sweep_browsers(Date.now()+60*MIN);
     await navigate({url: 'https://h.example/', session: 'n50'});
+});
+
+test('overlapping calls on one name leave the first browser usable', async()=>{
+    const before = opened.length;
+    const first = get_text({session: 'overlap'});
+    await assert.rejects(get_text({session: 'overlap'}), /session is busy/);
+    assert.equal(await first, await get_text({session: 'overlap'}));
+    assert.equal(opened.length, before+1);
+});
+
+test('concurrent first calls reserve capacity before setup', async()=>{
+    sweep_browsers(Date.now()+60*MIN);
+    const results = await Promise.allSettled(Array.from({length: 51},
+        (_, i)=>get_text({session: 'parallel'+i})));
+    assert.equal(results.filter(r=>r.status=='fulfilled').length, 50);
+    assert.match(results[50].reason.message, /Too many browsers/);
 });
