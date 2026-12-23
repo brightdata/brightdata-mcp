@@ -442,10 +442,27 @@ Search stored data, with no scraper run: LinkedIn companies and people, and Brig
 |------|-------------|-------|
 | `business_search` | Companies or people (`category`) by description or criteria. Up to 10 ranked records per call. Modes: `instant` (default, plain text), `smart` (plain text, AI reranking), `ludicrous` (exact JSON filters, can page past 100). Views: `summary` (default), `full` (`limit` 5 or less), or a field list | default / `social`, `business` |
 | `list_dataset_fields` | Filterable fields of a dataset (name, type, description). Call before `search_dataset` or `query_dataset` | default / `social`, `business` |
-| `search_dataset` | Exact filters on raw dataset fields, up to 10 records per call, with a cursor for more. Also the contact-enriched people dataset | default / `social`, `business` |
+| `search_dataset` | Search LinkedIn datasets with exact filters, custom sorting and optional `fields`. Up to 10 records per call, with a cursor for more. Includes contact-enriched people | default / `social`, `business` |
 | `list_marketplace_datasets` | Find a Marketplace dataset by words (a site's name, or what you need): ranked matches with `dataset_id`, name and size (records), 10 by default. Loaded from the API and cached for 24 hours; `refresh: true` reloads it first | default / `social`, `business` |
 | `query_dataset` | Exact filters on any Marketplace dataset, up to 25 records. Starts a job (a minute to over an hour) and returns a `snapshot_id`; the 3 LinkedIn datasets answer at once with `total_hits`, 1 profile per call (up to 10 when every chosen field is a simple value) and a `next` that continues the search instead of repeating it. Field names are checked against the dataset's field list (as `list_dataset_fields` shows it) first, and unknown ones are refused before billing; if the list can't be read, the query runs unchecked. Each record is billed; the filter API allows 5 calls per minute | default / `social`, `business` |
 | `collect_dataset` | Records of a `query_dataset` job. Waits up to 45 seconds (default 25); if the job is still running, returns `pending`: call again with its `next`. After 5 minutes it stops and hands the `snapshot_id` to the user. Results over 40,000 characters come in parts of whole records; to continue, call again with the result's `next` (it carries `start` and the `fields`). A record larger than one part comes as `record_part` text across parts. Each call stops by 55 seconds and returns `next` if it ran out of time | default / `social`, `business` |
+
+To rank LinkedIn company records by follower count, check the field names with
+`list_dataset_fields`, then call `search_dataset` with just the fields you need.
+
+```json
+{
+  "dataset_id": "gd_l1vikfnt1wgvvqz95w",
+  "filter": {"name": "followers", "operator": ">", "value": 5000000},
+  "sort": [{"followers": "desc"}],
+  "size": 3,
+  "fields": ["name", "followers"]
+}
+```
+
+Omit `fields` for full profiles. The server selects top-level keys after the
+billed search, so this reduces reply size only. Missing keys are omitted.
+To continue, repeat the same arguments with the returned `search_after` cursor.
 
 `business_search` examples:
 

@@ -17,11 +17,6 @@ export const DATASET_NOT_FOUND = {status: 404, title: 'Dataset not found',
         +'use it',
     todo: 'Call list_marketplace_datasets for a dataset_id.'};
 
-const FIELDS_RULE = {reason: 'unknown_fields', title: 'Fields not found',
-    what: 'None of the requested fields exist in this dataset',
-    todo: 'Call list_dataset_fields for valid names, then call again with '
-        +'those fields or without fields.'};
-
 const UNKNOWN_NAMES_RULE = {reason: 'unknown_names',
     title: 'Unknown field names',
     what: 'Dataset {dataset_id} has no field with the names in Details; '
@@ -44,7 +39,7 @@ const QUERY_RULES = [
         what: 'The dataset filter API allows 5 calls per minute, 120 per '
             +'hour and 25 running jobs per dataset',
         todo: 'Wait a minute, then retry.'},
-    UNKNOWN_NAMES_RULE, FIELDS_RULE, TOO_LARGE_RULE, ...DATASET_RULES,
+    UNKNOWN_NAMES_RULE, TOO_LARGE_RULE, ...DATASET_RULES,
 ];
 
 export const COLLECT_RULES = [
@@ -90,7 +85,7 @@ export const COLLECT_RULES = [
             +'begins',
         todo: 'Call collect_dataset with next exactly as returned, fields '
             +'included, or leave start out for the first part.'},
-    FIELDS_RULE, TOO_LARGE_RULE, ...DATASET_RULES,
+    TOO_LARGE_RULE, ...DATASET_RULES,
 ];
 
 const not_live = 'Records are pre-collected, not live; for current data use '

@@ -14,6 +14,7 @@ import {create_scraper_run} from './src/scrapers/scraper_run.js';
 import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
 import {business_search_tool} from './src/search/business_search.js';
 import {create_marketplace_catalog} from './src/datasets/marketplace_catalog.js';
+import {default_trim} from './src/datasets/marketplace_query.js';
 import {marketplace_tools, DATASET_NOT_FOUND} from './src/datasets/marketplace_tools.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
     from './src/assistant/sophie_assistant.js';
@@ -471,6 +472,9 @@ addTool({
             +'records to match. Required, cannot be empty.'),
         size: z.number().int().positive().max(10).optional().default(10)
             .describe('Number of records to return (max 10, default 10)'),
+        fields: z.array(z.string().trim().min(1)).min(1).optional()
+            .describe('Keep only these top-level fields per hit. Use names '
+                +'from list_dataset_fields. Omit for full profiles.'),
         sort: z.union([
             z.enum(['default', 'random']),
             z.array(z.object({}).catchall(z.enum(['asc', 'desc']))),
@@ -480,8 +484,8 @@ addTool({
         search_after: z.array(z.any()).optional().describe('Pagination '
             +'cursor from a previous response\'s search_after value.'),
     }),
-    execute: tool_fn('search_dataset', async({dataset_id, filter, size, sort,
-        search_after}, ctx)=>
+    execute: tool_fn('search_dataset', async({dataset_id, filter, size, fields,
+        sort, search_after}, ctx)=>
     {
         let body = {mode: 'sync', filter, size};
         if (sort!==undefined)
@@ -499,6 +503,8 @@ addTool({
         });
         let {hits, total_hits, took, search_after: next_cursor}
             = response.data || {};
+        if (fields)
+            hits = default_trim(hits??[], fields);
         let result = {hits, total_hits, took};
         if (next_cursor!==undefined)
             result.search_after = next_cursor;

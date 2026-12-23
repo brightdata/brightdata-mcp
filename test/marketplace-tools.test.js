@@ -127,6 +127,48 @@ test('the dataset list needs words, ranks them and can reload', async t=>{
     assert.equal(loads(), 2, 'otherwise the list is cached');
 });
 
+test('search_dataset selects hit fields without changing the sorted search',
+    async t=>{
+    const {stub, call} = await connect(t);
+    const dataset_id = 'gd_l1vikfnt1wgvvqz95w';
+    const args = {filter: {name: 'followers', operator: '>', value: 5000000},
+        size: 2, sort: [{followers: 'desc'}]};
+    const search = extra=>call('search_dataset', {dataset_id, ...args, ...extra});
+    const fields = ['name', 'followers'];
+    const meta = {total_hits: 15, took: 7, search_after: [6000000, 'b']};
+    stub.dataset_search = {...meta, hits: [
+        {name: 'A', followers: 9000000, about: 'Full profile'},
+        {name: 'B', followers: 6000000, about: 'Another profile'}]};
+    assert.deepEqual((await search()).data, stub.dataset_search);
+    const first = await search({fields});
+    assert.match(first.text, /^SECURITY NOTICE/);
+    assert.deepEqual(first.data, {...meta, hits: [
+        {name: 'A', followers: 9000000}, {name: 'B', followers: 6000000}]});
+
+    stub.dataset_search = {hits: [], total_hits: 15, took: 1};
+    const next = await search({fields, search_after: first.data.search_after});
+    assert.deepEqual(next.data, stub.dataset_search);
+    const sent = {mode: 'sync', ...args};
+    assert.deepEqual(stub.observed_requests.map(r=>r.body),
+        [sent, sent, {...sent, search_after: meta.search_after}]);
+});
+
+test('search_dataset rejects empty selections and preserves sparse hits',
+    async t=>{
+    const {stub, call} = await connect(t);
+    const search = fields=>call('search_dataset', {fields, filter,
+        dataset_id: 'gd_l1vikfnt1wgvvqz95w'});
+    for (const fields of [[], ['  '], ['name', 3]])
+        assert.ok((await search(fields)).error);
+    assert.equal(stub.observed_requests.length, 0);
+    stub.dataset_search = {hits: [{name: 'A', active: false}, {about: 'B'}]};
+    assert.deepEqual((await search(['active', 'missing'])).data.hits,
+        [{active: false}, {}]);
+    const bad = await search(['missing']);
+    assert.ok(bad.error);
+    assert.match(bad.text, /Fields not found.*list_dataset_fields/);
+});
+
 test('the LinkedIn datasets answer at once, with total_hits', async t=>{
     const {stub, call} = await connect(t);
     const dataset_id = 'gd_l1vikfnt1wgvvqz95w';
