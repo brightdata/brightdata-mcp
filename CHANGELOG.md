@@ -2,11 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [5.3.0] - 2026-12-27
 
 ### Changed
 - Parallel calls on the same browser session are now refused. Previously,
   they ran together. Calls on different sessions can still run in parallel.
+- Browser tools return a "No page open" error until
+  `scraping_browser_navigate` has opened a page. Previously, they opened a
+  blank browser and returned empty content as a success.
+- At most 50 browser session names are open per API key, up from 25
+  (`MCP_BROWSER_MAX_PER_TOKEN`).
+- Calls to Bright Data without their own timeout stop after 120 seconds.
+- The server no longer advertises `tools.listChanged`. The tool list does
+  not change while the server runs.
+- Node.js 20.3 or later is required, up from 20.0.
+
+### Fixed
+- `run_scraper` keeps the snapshot ID when reading the result fails, and
+  asks for `get_scraper_results` instead of a new collection.
+- `run_scraper` stops after 45 seconds in total. Previously, one slow
+  request could run past that.
+- Canceling a request stops `run_scraper` and `search_engine_batch`.
+  Previously, they ran to the end.
+- `scrape_batch` reports a refused result read (401, 403 or 404) with its
+  cause. Previously, it reported a timeout.
+- A target domain that Bright Data blocks returns a "Domain blocked"
+  error that says not to retry.
+- Browser reset and limit errors give one instruction. Previously, the
+  error text gave two that contradicted each other.
+- A browser whose page failed to open is closed. Previously, it stayed
+  open on Bright Data until it timed out.
+- Page content with a long run of `=` characters, and snapshots with
+  thousands of links, no longer block the server for seconds.
 
 ## [5.2.0] - 2026-12-21
 
