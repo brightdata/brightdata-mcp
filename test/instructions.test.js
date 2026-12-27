@@ -21,6 +21,7 @@ test('server sends instructions and makes no CAPTCHA claims', async t=>{
     await client.connect(new StdioClientTransport({cwd: repo_root, env,
         command: process.execPath,
         args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
+    assert.equal(client.getServerCapabilities().tools.listChanged, false);
     const instructions = client.getInstructions();
     assert.match(instructions, /search_scrapers/);
     assert.ok(instructions.length<=512, `${instructions.length} chars`);

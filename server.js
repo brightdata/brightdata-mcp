@@ -658,10 +658,12 @@ for (let tool of browser_tools)
 
 console.error('Starting server...');
 
+// the SDK defaults listChanged to true; our tool list never changes at
+// runtime, so do not invite clients to subscribe to it
 serveStdio(()=>{
     const server = new McpServer({name: 'Bright Data',
         version: package_json.version}, {instructions,
-        capabilities: {tools: {}}});
+        capabilities: {tools: {listChanged: false}}});
     for (const tool of tools)
         register(server, tool);
     return server;
