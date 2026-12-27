@@ -33,6 +33,8 @@ const package_json = require('./package.json');
 const api_token = process.env.API_TOKEN;
 const browser_zone = process.env.BROWSER_ZONE || 'mcp_browser';
 const serp_zone = process.env.SERP_ZONE || 'mcp_serp';
+// no call may hang forever; calls with their own timeout keep it
+axios.defaults.timeout = 120000;
 const base_timeout = process.env.BASE_TIMEOUT
     ? parseInt(process.env.BASE_TIMEOUT, 10) * 1000 : 0;
 const base_max_retries = Math.min(
