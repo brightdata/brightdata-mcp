@@ -569,9 +569,8 @@ const run_in_session = async(tool, name, args, ctx)=>{
     const reset = resets.get(name);
     if (reset && tool.name!='scraping_browser_navigate')
     {
-        throw new Error('Browser was reset: the browser of this session '
-            +`closed after ${reset_reason(reset)}. Call `
-            +'scraping_browser_navigate again, then continue.');
+        throw Object.assign(new Error('the browser of this session closed '
+            +`after ${reset_reason(reset)}`), {reason: 'browser_reset'});
     }
     if (busy.has(name))
     {
@@ -584,17 +583,16 @@ const run_in_session = async(tool, name, args, ctx)=>{
     if (tool.name!='scraping_browser_navigate'
         && !browsers.get(name)?.session.has_page())
     {
-        throw Object.assign(new Error('No page is open in this browser '
-            +'session. Call scraping_browser_navigate first.'),
+        throw Object.assign(new Error('no page was opened in this session'),
             {reason: 'browser_reset'});
     }
     // Count names still opening without counting active browsers twice.
     if (!browsers.has(name)
         && new Set([...browsers.keys(), ...busy]).size>=MAX_PER_TOKEN)
     {
-        throw new Error(`Too many browsers: this API key has ${MAX_PER_TOKEN} `
-            +'browsers open. Reuse a session name, or wait '
-            +`${minutes(IDLE_MS)} until an unused one closes.`);
+        throw Object.assign(new Error(`this API key has ${MAX_PER_TOKEN} `
+            +`browsers open; an unused one closes after ${minutes(IDLE_MS)}`),
+            {reason: 'browser_limit'});
     }
     busy.add(name);
     try {

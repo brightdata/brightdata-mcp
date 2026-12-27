@@ -22,6 +22,17 @@ test('browser errors get their own titles', ()=>{
         'Zone not found');
 });
 
+test('reset and limit errors give one instruction, not two', ()=>{
+    const reset = api_error(err('the browser of this session closed after '
+        +'4 minutes without use', {reason: 'browser_reset'}), BROWSER_RULES);
+    assert.equal(reset, 'No page open: This browser session has no open '
+        +'page. Call scraping_browser_navigate, then continue. Details: the '
+        +'browser of this session closed after 4 minutes without use');
+    assert.match(api_error(err('this API key has 50 browsers open',
+        {reason: 'browser_limit'}), BROWSER_RULES),
+        /^Too many browsers: .* Reuse a session name/);
+});
+
 test('an unknown domain names the host', ()=>{
     assert.equal(api_error(err('page.goto: Could not resolve host '
         +'nx.example'), BROWSER_RULES, {url: 'https://nx.example/'}),

@@ -84,7 +84,8 @@ test('an idle browser closes at 4 min; the next call is told', async()=>{
     for (let i=0; i<2; i++)
     {
         await assert.rejects(get_text({session: 'idle'}),
-            /^Error: Browser was reset: .* after 4 minutes without use\. /);
+            {reason: 'browser_reset',
+                message: /closed after 4 minutes without use$/});
     }
     const res = await navigate({url: 'https://e.example/', session: 'idle'});
     assert.match(res, new RegExp('^Note: the earlier browser of this '
@@ -121,7 +122,8 @@ test('the 51st session name of an API key is refused', async()=>{
     for (let i=0; i<50; i++)
         await navigate({url: 'https://h.example/', session: `n${i}`});
     await assert.rejects(navigate({url: 'https://h.example/', session: 'n50'}),
-        /^Error: Too many browsers: this API key has 50 browsers open\. /);
+        {reason: 'browser_limit',
+            message: /^this API key has 50 browsers open; /});
     await navigate({url: 'https://i.example/', session: 'n0', country: 'DE'});
     assert.equal(await get_text({session: 'n0'}), 'text of https://i.example/');
     sweep_browsers(Date.now()+60*MIN);
@@ -144,7 +146,7 @@ test('concurrent first calls reserve capacity before setup', async()=>{
         (_, i)=>navigate({url: 'https://p.example/',
             session: 'parallel'+i})));
     assert.equal(results.filter(r=>r.status=='fulfilled').length, 50);
-    assert.match(results[50].reason.message, /Too many browsers/);
+    assert.equal(results[50].reason.reason, 'browser_limit');
 });
 
 test('a tool before navigate fails, it does not open a blank browser',
@@ -152,6 +154,6 @@ test('a tool before navigate fails, it does not open a blank browser',
         const before = opened.length;
         await assert.rejects(get_text({session: 'never_navigated'}),
             {reason: 'browser_reset',
-                message: /Call scraping_browser_navigate first/});
+                message: /no page was opened/});
         assert.equal(opened.length, before);
     });

@@ -14,6 +14,13 @@ export const BROWSER_RULES = [
         what: 'The page snapshot is too large to return',
         todo: 'Call scraping_browser_snapshot again with filtered: true. To '
             +'read the page text, call scraping_browser_get_text.'},
+    {reason: 'browser_reset', title: 'No page open',
+        what: 'This browser session has no open page',
+        todo: 'Call scraping_browser_navigate, then continue.'},
+    {reason: 'browser_limit', title: 'Too many browsers',
+        what: 'No new browser can be opened now',
+        todo: 'Reuse a session name, or wait until an unused browser '
+            +'closes.'},
     {kind: 'timeout', title: 'Browser timed out',
         what: 'The browser didn\'t finish this step in time',
         todo: 'Take a new snapshot to see the page, then retry once.'},
