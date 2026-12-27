@@ -310,9 +310,13 @@ const batch_records = async(runner, snapshot_id, headers, timing, start)=>{
     while (Date.now()-start<deadline_ms)
     {
         // a retry would download the same oversized snapshot again
-        const res = await runner.results(snapshot_id, headers)
-            .catch(e=>read_error(e).kind=='too_large' ? Promise.reject(e)
-                : null);
+        // nor does a refused read get better with a retry
+        const res = await runner.results(snapshot_id, headers).catch(e=>{
+            const {kind, status} = read_error(e);
+            if (kind=='too_large' || [401, 403, 404].includes(status))
+                throw e;
+            return null;
+        });
         if (res?.status=='ready' || res?.status=='canceled')
             return res.data;
         await sleep(poll_ms);
@@ -335,7 +339,9 @@ export const batch_pages = async({runner, urls, format = 'markdown', headers,
         throw new UserError(api_error(e, BATCH_RULES));
     }
     const records = await batch_records(runner, snapshot_id, headers, timing,
-        start).catch(()=>{
+        start).catch(e=>{
+        if (read_error(e).kind!='too_large')
+            throw new UserError(api_error(e, BATCH_RULES));
         throw new UserError(describe({kind: 'other', reason: format=='markdown'
             ? 'too_large_markdown' : 'too_large'}, BATCH_RULES, {format}));
     });

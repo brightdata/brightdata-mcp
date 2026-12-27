@@ -124,3 +124,14 @@ test('a Unicode host is sent to the API as punycode', async()=>{
     assert.deepEqual(calls.find(c=>c[0]=='trigger'),
         ['trigger', [{url: 'https://xn--mnchen-3ya.de/'}]]);
 });
+
+test('a refused results read is its own error, not a batch timeout',
+    async()=>{
+        const cause = Object.assign(new Error('x'), {isAxiosError: true,
+            response: {status: 401}});
+        const {runner, calls} = fake({results_error: Object.assign(
+            new Error('results failed'), {cause})});
+        await assert.rejects(batch_pages({runner, urls, timing}),
+            e=>e.name=='UserError' && !/timed out|too large/i.test(e.message));
+        assert.equal(calls.filter(c=>c[0]=='results').length, 1);
+    });
