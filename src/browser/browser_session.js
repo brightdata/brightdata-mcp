@@ -86,6 +86,11 @@ export class Browser_session {
         }
     }
 
+    // false before the first navigate and after the remote browser dropped
+    has_page(){
+        return !!this._domainSessions.get(this._currentDomain)?.page;
+    }
+
     async get_page({url=null}={}){
         if (url)
         {

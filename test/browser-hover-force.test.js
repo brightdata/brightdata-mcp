@@ -82,6 +82,11 @@ test('hover_ref and click_ref force act on a real page', {
     const ref_locator = Browser_session.prototype.ref_locator;
     mock.method(Browser_session.prototype, 'ref_locator',
         args=>ref_locator.call(session, args));
+    // tools refuse to run before a navigate: open theirs on the local page
+    mock.method(Browser_session.prototype, 'get_page', async()=>page);
+    mock.method(Browser_session.prototype, 'has_page', ()=>true);
+    mock.method(Browser_session.prototype, 'clear_requests', async()=>{});
+    await tool('scraping_browser_navigate').execute({url: 'about:blank'});
     t.after(()=>mock.restoreAll());
 
     const setup = async html=>{

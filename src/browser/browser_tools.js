@@ -579,6 +579,15 @@ const run_in_session = async(tool, name, args, ctx)=>{
             +'action to finish, then retry. For an independent task, use '
             +'another session name.');
     }
+    // only navigate opens a browser: a blank one would return empty text
+    // as a success
+    if (tool.name!='scraping_browser_navigate'
+        && !browsers.get(name)?.session.has_page())
+    {
+        throw Object.assign(new Error('No page is open in this browser '
+            +'session. Call scraping_browser_navigate first.'),
+            {reason: 'browser_reset'});
+    }
     // Count names still opening without counting active browsers twice.
     if (!browsers.has(name)
         && new Set([...browsers.keys(), ...busy]).size>=MAX_PER_TOKEN)

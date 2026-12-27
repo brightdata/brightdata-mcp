@@ -31,6 +31,9 @@ mock.method(Browser_session.prototype, 'get_page', function(){
     return this.fake;
 });
 mock.method(Browser_session.prototype, 'clear_requests', async()=>{});
+mock.method(Browser_session.prototype, 'has_page', function(){
+    return !!this.fake;
+});
 mock.method(Browser_session.prototype, 'close', async function(){
     closed.push(this);
 });
@@ -127,16 +130,28 @@ test('the 51st session name of an API key is refused', async()=>{
 
 test('overlapping calls on one name leave the first browser usable', async()=>{
     const before = opened.length;
-    const first = get_text({session: 'overlap'});
+    const first = navigate({url: 'https://o.example/', session: 'overlap'});
     await assert.rejects(get_text({session: 'overlap'}), /session is busy/);
-    assert.equal(await first, await get_text({session: 'overlap'}));
+    await first;
+    assert.equal(await get_text({session: 'overlap'}),
+        'text of https://o.example/');
     assert.equal(opened.length, before+1);
 });
 
 test('concurrent first calls reserve capacity before setup', async()=>{
     sweep_browsers(Date.now()+60*MIN);
     const results = await Promise.allSettled(Array.from({length: 51},
-        (_, i)=>get_text({session: 'parallel'+i})));
+        (_, i)=>navigate({url: 'https://p.example/',
+            session: 'parallel'+i})));
     assert.equal(results.filter(r=>r.status=='fulfilled').length, 50);
     assert.match(results[50].reason.message, /Too many browsers/);
 });
+
+test('a tool before navigate fails, it does not open a blank browser',
+    async()=>{
+        const before = opened.length;
+        await assert.rejects(get_text({session: 'never_navigated'}),
+            {reason: 'browser_reset',
+                message: /Call scraping_browser_navigate first/});
+        assert.equal(opened.length, before);
+    });
