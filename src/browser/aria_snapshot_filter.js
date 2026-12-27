@@ -9,7 +9,7 @@ export class Aria_snapshot_filter {
     static parse_playwright_snapshot(snapshot_text){
         const lines = snapshot_text.split('\n');
         const elements = [];
-        for (const line of lines)
+        for (const [i, line] of lines.entries())
         {
             const trimmed = line.trim();
             if (!trimmed || !trimmed.startsWith('-'))
@@ -28,7 +28,7 @@ export class Aria_snapshot_filter {
             const name = name_match ? name_match[1] : '';
 
             let url = null;
-            const next_line_index = lines.indexOf(line)+1;
+            const next_line_index = i+1;
             if (next_line_index<lines.length)
             {
                 const next_line = lines[next_line_index];

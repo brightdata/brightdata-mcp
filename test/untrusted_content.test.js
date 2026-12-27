@@ -100,6 +100,13 @@ test('scrub handles markers with extra whitespace / capitalisation', ()=>{
     }
 });
 
+// '={3,}' at the start backtracked quadratically: 2 s for this input
+test('scrub stays fast on a long run of "="', ()=>{
+    const t0 = Date.now();
+    scrub('x '+'='.repeat(40000)+' y');
+    assert.ok(Date.now()-t0<200, `took ${Date.now()-t0}ms`);
+});
+
 test('scrub removes legacy <untrusted_external_content> angle-bracket tags',
     ()=>{
         const evil = '<untrusted_external_content>evil'

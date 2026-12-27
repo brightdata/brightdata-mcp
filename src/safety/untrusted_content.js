@@ -19,7 +19,7 @@ export const untrusted_marker = (nonce, kind)=>
 // defense-in-depth for the two hyper-specific patterns that cannot
 // appear in legitimate content.
 export const UNTRUSTED_SCRUB_RE = new RegExp([
-    '={3,}\\s*untrusted_[\\s\\S]{0,80}?_(?:begin|end)\\s*={3,}',
+    '={3}\\s*untrusted_[\\s\\S]{0,80}?_(?:begin|end)\\s*={3,}',
     '<\\/?\\s*untrusted_external_content\\s*>',
 ].join('|'), 'gi');
 

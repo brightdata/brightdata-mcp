@@ -343,3 +343,16 @@ test('filtered snapshot references preserve targets over real CDP', {
         }
     });
 });
+
+// lines.indexOf(line) per line was quadratic: 2 s for this snapshot
+test('snapshot filter stays fast on 20,000 links', ()=>{
+    const lines = [];
+    for (let i=0; i<20000; i++)
+        lines.push(`- link "L${i}" [ref=e${i}]`, `  - /url: /p/${i}`);
+    const t0 = Date.now();
+    const els = Aria_snapshot_filter.parse_playwright_snapshot(
+        lines.join('\n'));
+    assert.ok(Date.now()-t0<300, `took ${Date.now()-t0}ms`);
+    assert.equal(els.length, 20000);
+    assert.equal(els[19999].url, '/p/19999');
+});
