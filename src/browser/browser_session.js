@@ -126,6 +126,8 @@ export class Browser_session {
             const session = this._domainSessions.get(domain);
             if (session) 
             {
+                // connected but no page: close it, or it stays open remotely
+                session.browser?.close().catch(()=>{});
                 session.browser = null;
                 session.page = null;
                 session.browserClosed = true;
