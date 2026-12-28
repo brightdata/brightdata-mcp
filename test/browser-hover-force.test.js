@@ -193,4 +193,41 @@ test('browser tools answer through the server, screenshot is an image', {
     assert.equal(shot.mimeType, 'image/png');
     assert.equal(Buffer.from(shot.data, 'base64').subarray(1, 4)
         .toString(), 'PNG');
+
+    await t.test('fill_form selects a radio by ref and rejects invalid values',
+    async()=>{
+        const page = host.pages()[0];
+        await page.setContent('<form>'
+            +'<input type="radio" name="size" value="small" checked>'
+            +'<label><input type="radio" name="size" value="large">'
+            +'Large</label>'
+            +'<label><input type="checkbox" name="topping" value="mushroom">'
+            +'Mushroom</label></form>');
+        const snapshot = text(await call('scraping_browser_snapshot',
+            {filtered: true}));
+        const size = {name: 'Size', type: 'radio',
+            ref: snapshot.match(/\[([^\]]+)\] radio "Large"/)[1]};
+        const topping = {name: 'Topping', type: 'checkbox',
+            ref: snapshot.match(/\[([^\]]+)\] checkbox "Mushroom"/)[1]};
+        const fill = (...fields)=>call('scraping_browser_fill_form', {fields});
+        const order = ()=>page.evaluate(()=>Object.fromEntries(
+            new FormData(document.forms[0])));
+
+        text(await fill({...size, value: ' FALSE '}));
+        assert.deepEqual(await order(), {size: 'small'});
+        text(await fill({...size, value: 'Large'},
+            {...topping, value: 'true'}));
+        assert.deepEqual(await order(), {size: 'large', topping: 'mushroom'});
+
+        const blank = await fill({...size, value: ' '});
+        assert.equal(blank.isError, true);
+        assert.match(blank.content[0].text, /radio.*"true"/i);
+        const invalid = await fill({...topping, value: 'mushroom'});
+        assert.equal(invalid.isError, true);
+        assert.match(invalid.content[0].text, /checkbox.*"true".*"false"/i);
+        assert.deepEqual(await order(), {size: 'large', topping: 'mushroom'});
+        text(await fill({...size, value: 'true'},
+            {...topping, value: 'false'}));
+        assert.deepEqual(await order(), {size: 'large'});
+    });
 });

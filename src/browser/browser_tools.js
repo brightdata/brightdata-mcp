@@ -523,6 +523,9 @@ let scraping_browser_fill_form = {
             value: z.string().describe([
                 'Value to fill in the field.',
                 'For checkbox: use "true" or "false".',
+                'For radio: use "true" to select the option. Any nonblank '
+                +'value except "false" (case-insensitive) selects the option '
+                +'identified by ref.',
                 'For combobox: use the text of the option to select.'
             ].join(' ')),
         })).describe('Fields to fill in'),
@@ -543,7 +546,17 @@ let scraping_browser_fill_form = {
             }
             else if (field.type=='checkbox' || field.type=='radio')
             {
-                const checked = field.value=='true';
+                const radio = field.type=='radio';
+                const value = radio ? field.value.trim().toLowerCase()
+                    : field.value;
+                if (radio && !value)
+                {
+                    throw new UserError('Radio value cannot be blank. '
+                        +'Use "true" to select the option.');
+                }
+                if (!radio && value!='true' && value!='false')
+                    throw new UserError('For checkbox, use "true" or "false".');
+                const checked = value!='false';
                 await locator.setChecked(checked);
                 results.push(`Set ${field.name} to ${checked ? 'checked'
                     : 'unchecked'}`);
