@@ -678,7 +678,7 @@
                             },
                             "value": {
                                 "type": "string",
-                                "description": "Value to fill in the field. For checkbox: use \"true\" or \"false\". For combobox: use the text of the option to select."
+                                "description": "Value to fill in the field. For checkbox: use \"true\" or \"false\". For radio: use \"true\" to select the option. Any nonblank value except \"false\" (case-insensitive) selects the option identified by ref. For combobox: use the text of the option to select."
                             }
                         },
                         "required": [
