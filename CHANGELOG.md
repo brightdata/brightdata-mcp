@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `search` tool: Bright Data search in one tool. `category` `web` (default)
+  returns pages from the Bright Data web index, with `filters` for
+  domains, excluded domains, regions, languages, page topics and
+  published dates. `company` and `people` work as `business_search`.
+
+### Deprecated
+- `business_search`: use `search` with `category` `company` or `people`.
+  It will be removed in the next release.
+
 ## [5.3.0] - 2026-12-27
 
 ### Changed

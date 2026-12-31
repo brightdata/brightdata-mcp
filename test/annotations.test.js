@@ -37,6 +37,7 @@ const expected = {
     list_dataset_fields: closed,
     search_dataset: closed,
     business_search: closed,
+    search: web,
     list_marketplace_datasets: closed,
     query_dataset: write,
     collect_dataset: web,

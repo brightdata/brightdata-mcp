@@ -12,7 +12,8 @@ import {redact_url_creds, redact_token, safe_error} from './src/safe_error.js';
 import {create_scraper_catalog} from './src/scrapers/scraper_catalog.js';
 import {create_scraper_run} from './src/scrapers/scraper_run.js';
 import {scraper_tools, COLLECTION_RULES} from './src/scrapers/scraper_tools.js';
-import {business_search_tool} from './src/search/business_search.js';
+import {business_search_tool, bright_search_tool}
+    from './src/search/business_search.js';
 import {create_marketplace_catalog} from './src/datasets/marketplace_catalog.js';
 import {marketplace_tools, DATASET_NOT_FOUND} from './src/datasets/marketplace_tools.js';
 import {sophie_assistant_tool, ask_sophie, ASSISTANT_RULES}
@@ -42,13 +43,13 @@ const base_max_retries = Math.min(
 // Tools whose result is page-derived content. Their return passes through the
 // content gate (see content_gate.js); every other tool is untouched.
 const page_content_tools = new Set(['web_fetch', 'search_engine',
-    'scrape_batch', 'search_engine_batch']);
+    'scrape_batch', 'search_engine_batch', 'search']);
 // Tools that return attacker-controllable external web content. Their
 // output is wrapped as untrusted data so the model never treats embedded
 // text as instructions (indirect prompt injection). Scraper, dataset and
 // browser tools add themselves to this set below.
 const external_content_tools = new Set(['search_engine',
-    'web_fetch', 'search_engine_batch', 'scrape_batch']);
+    'web_fetch', 'search_engine_batch', 'scrape_batch', 'search']);
 const wrap_external = (name, result)=>
     external_content_tools.has(name) && typeof result=='string'
         ? wrap_untrusted(result) : result;
@@ -450,7 +451,7 @@ addTool({
 addTool({
     name: 'search_dataset',
     description: 'Exact filters on raw LinkedIn dataset fields, the '
-        +'contact-enriched people dataset, or when business_search is not '
+        +'contact-enriched people dataset, or when search is not '
         +'enabled for this account. To find companies or people by '
         +'description or criteria.\n'
         +'Required first step: call list_dataset_fields for the '
@@ -508,9 +509,12 @@ addTool({
     }, DATASET_RULES),
 });
 
-addTool(business_search_tool({tool_fn,
-    headers: (ctx, name)=>api_headers(ctx.clientName, name),
-    request: config=>axios(config)}));
+for (const make of [bright_search_tool, business_search_tool])
+{
+    addTool(make({tool_fn,
+        headers: (ctx, name)=>api_headers(ctx.clientName, name),
+        request: config=>axios(config)}));
+}
 
 for (const tool of marketplace_tools({catalog: create_marketplace_catalog(),
     tool_fn, headers: (ctx, name)=>api_headers(ctx.clientName, name),

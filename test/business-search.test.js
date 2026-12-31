@@ -1,7 +1,8 @@
 'use strict'; /*jslint node:true es9:true*/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {business_search_tool, business_search_schema, BUSINESS_SEARCH_RULES}
+import {business_search_tool, business_search_schema, BUSINESS_SEARCH_RULES,
+    bright_search_tool, bright_search_schema, SEARCH_RULES}
     from '../src/search/business_search.js';
 import {api_error} from '../src/errors.js';
 
@@ -18,9 +19,10 @@ const bad = (args, re)=>{
         assert.match(r.error.issues.map(i=>i.message).join('\n'), re);
 };
 
-const setup = (reply = {data: {req_id: 'r1', documents: []}})=>{
+const setup = (reply = {data: {req_id: 'r1', documents: []}},
+    make = business_search_tool)=>{
     const calls = [];
-    const tool = business_search_tool({
+    const tool = make({
         tool_fn: (name, fn)=>fn,
         headers: (ctx, name)=>({token: ctx.api_token, tool: name}),
         request: async(config, ctx)=>{
@@ -249,4 +251,101 @@ test('no retry: request is called once on 429 and 500', async()=>{
         await assert.rejects(call({category: 'company', query: text_q}));
         assert.equal(calls.length, 1);
     }
+});
+
+// search: web (default), company, people
+
+const sparse = args=>bright_search_schema.safeParse(args);
+const s_ok = args=>assert.equal(sparse(args).success, true,
+    JSON.stringify(sparse(args).error?.issues));
+const s_bad = (args, re)=>{
+    const r = sparse(args);
+    assert.equal(r.success, false);
+    if (re)
+        assert.match(r.error.issues.map(i=>i.message).join('\n'), re);
+};
+const s_setup = reply=>setup(reply, bright_search_tool);
+const s_error = async(category, status, data)=>{
+    const {call} = s_setup(http_error(status, data));
+    const e = await call({category, query: text_q}).catch(err=>err);
+    return api_error(e, SEARCH_RULES);
+};
+
+test('business_search is deprecated in favor of search', ()=>{
+    const tool = business_search_tool({tool_fn: (name, fn)=>fn});
+    assert.match(tool.description,
+        /^Deprecated: use search with category company or people\./);
+});
+
+test('search web: default category, one ludicrous POST with snippets',
+async()=>{
+    const {call, calls} = s_setup();
+    await call({query: 'solar panels in winter'});
+    assert.equal(calls[0].url, 'https://api.brightdata.com/search/web');
+    assert.deepEqual(calls[0].data, {mode: 'ludicrous',
+        query: 'solar panels in winter', view: 'summary', snippet: true,
+        limit: 10, offset: 0});
+    assert.equal(calls[0].headers.tool, 'search');
+});
+
+test('search web: domains cleaned and split, a year is its first day',
+async()=>{
+    const {call, calls} = s_setup();
+    await call({query: 'ai', filters: {
+        domains: ['https://www.BBC.com/news', 'bbc.com', 'reuters.com.'],
+        exclude_domains: ['pinterest.com\r\nreddit.com, x.com'],
+        published_after: 2026, published_before: '2027'}});
+    assert.deepEqual(calls[0].data.filters, {
+        domains: ['bbc.com', 'reuters.com'],
+        exclude_domains: ['pinterest.com', 'reddit.com', 'x.com'],
+        published_after: '2026-01-01', published_before: '2027-01-01'});
+});
+
+test('search web: bad input fails before the request', ()=>{
+    s_bad({query: 'q', mode: 'smart'}, /company and people only/);
+    s_bad({query: 'q', view: 'full'}, /company and people only/);
+    s_bad({query: tree_q}, /plain text of 1024 characters or less/);
+    s_bad({query: 'x'.repeat(1025)}, /1024 characters or less/);
+    s_ok({query: 'x'.repeat(1024)});
+    s_bad({query: 'q', filters: {domains: ['*.de']}}, /host names/);
+    s_bad({query: 'q', filters: {domains: ['de']}}, /host names/);
+    s_bad({query: 'q', filters: {domains: ['a.com'],
+        exclude_domains: ['www.a.com']}}, /in both domains/);
+    s_bad({query: 'q', filters: {published_after: '2026-12-01',
+        published_before: '2026-01-01'}}, /must be earlier/);
+    s_bad({query: 'q', filters: {country: 'US'}});
+    s_bad({query: 'q', limit: 11});
+    s_bad({query: 'q', offset: 1001});
+});
+
+test('search company and people: as business_search, no filters',
+async()=>{
+    const {call, calls} = s_setup();
+    await call({category: 'people', query: text_q});
+    assert.equal(calls[0].url, 'https://api.brightdata.com/search/people');
+    assert.deepEqual(calls[0].data, {query: text_q, mode: 'instant',
+        view: 'summary', offset: 0, limit: 10});
+    s_bad({category: 'company', query: text_q, filters: {domains: ['a.com']}},
+        /filters apply to web search only/);
+    s_bad({category: 'company', query: text_q, offset: 91},
+        /first 100 matches/);
+    s_bad({category: 'company', query: tree_q}, /ludicrous takes a JSON/);
+    s_ok({category: 'company', query: tree_q, mode: 'ludicrous'});
+});
+
+test('search errors: web advice for web, business advice otherwise',
+async()=>{
+    const failed = {error: 'search backend request failed'};
+    const web = await s_error('web', 500, failed);
+    assert.match(web, /^Search failed: .*fewer filters/);
+    assert.doesNotMatch(web, /ludicrous/);
+    assert.match(await s_error('company', 500, failed), /mode ludicrous/);
+    assert.match(await s_error('web', 504, {error: 'search backend timed '
+        +'out'}), /^Search timed out: .*fewer domains/);
+    assert.match(await s_error('web', 502, {error: 'bad gateway'}),
+        /^Service unavailable: /);
+    assert.match(await s_error('company', 502, {error: 'x'}),
+        /^Query not understood: /);
+    const denied = await s_error('web', 403, {error: 'Access denied'});
+    assert.match(denied, /^Search not enabled: .*search_engine/);
 });

@@ -29,6 +29,31 @@ export const BUSINESS_SEARCH_RULES = [
         todo: 'Narrow the query, for example add a filter.'},
 ];
 
+// Web errors are tagged step web, company and people errors step business
+// (see run_search), so each category gets its own advice.
+const WEB_RULES = [
+    {kind: 'timeout', step: 'web', title: 'Search timed out',
+        what: 'Search didn\'t answer within 50 s',
+        todo: 'Use fewer filters or a shorter query.'},
+    {status: 500, step: 'web', details: /search backend request failed/,
+        title: 'Search failed', what: 'Search couldn\'t run this query',
+        todo: 'Rephrase the query or use fewer filters. Don\'t retry the '
+            +'same request.'},
+    {status: 504, step: 'web', title: 'Search timed out',
+        what: 'Search didn\'t finish in time',
+        todo: 'Use fewer filters, for example fewer domains.'},
+];
+
+export const SEARCH_RULES = [...WEB_RULES,
+    {status: 403, details: /Access denied/, title: 'Search not enabled',
+        what: 'this account cannot use Bright Data search',
+        todo: 'For web pages, use search_engine. To find companies or '
+            +'people, use search_dataset (exact filters on LinkedIn company '
+            +'and people datasets).'},
+    ...BUSINESS_SEARCH_RULES.filter(r=>r.status!=403)
+        .map(r=>({...r, step: 'business'})),
+];
+
 const ARG_RULES = {
     query: {title: 'Invalid argument',
         what: 'mode ludicrous takes a JSON object; instant and smart take '
@@ -43,9 +68,29 @@ const ARG_RULES = {
     full: {title: 'Invalid argument',
         what: 'view full allows limit 5 or less',
         todo: 'Use summary or a field list for more records.'},
+    web_only: {title: 'Invalid argument',
+        what: 'mode and view apply to company and people only',
+        todo: 'Remove them for web search.'},
+    web_query: {title: 'Invalid argument',
+        what: 'web search takes plain text of 1024 characters or less',
+        todo: 'Send the query as shorter text.'},
+    filters: {title: 'Invalid argument',
+        what: 'filters apply to web search only',
+        todo: 'Remove filters, or use category web.'},
+    domain: {title: 'Invalid argument',
+        what: 'domains take host names such as bbc.com; wildcards and '
+            +'top-level domains are not supported',
+        todo: 'Fix the domain.'},
+    overlap: {title: 'Invalid argument',
+        what: 'a domain is in both domains and exclude_domains',
+        todo: 'Remove it from one list.'},
+    dates: {title: 'Invalid argument',
+        what: 'published_after must be earlier than published_before',
+        todo: 'Fix the dates.'},
 };
 
 const description = [
+    'Deprecated: use search with category company or people.',
     'Find companies or people (LinkedIn data) by description or criteria. '
         +'Ranked results in one call. First choice to find companies or '
         +'people.',
@@ -144,25 +189,41 @@ const as_query = (query, mode)=>{
     } catch(e){ return query; }
 };
 
-const view = z.union([z.enum(['summary', 'full']),
-    z.object({fields: z.array(z.string()).min(1)}).strict()]);
+// The API matches bare host names only: "www.bbc.com" matches nothing and
+// a URL fails validation. Lists may come comma or line separated.
+const clean_domain = value=>{
+    const raw = value.trim().toLowerCase();
+    try {
+        const url = new URL(raw.includes('://') ? raw : 'http://'+raw);
+        return url.hostname.replace(/^www\./, '').replace(/\.$/, '');
+    } catch(e){ return raw; }
+};
 
-export const business_search_schema = z.object({
-    category: z.enum(['company', 'people'])
-        .describe('company or people. Required.'),
-    query: z.union([z.string().trim().min(1),
-        z.object({}).catchall(z.unknown())]).describe(query_desc),
-    mode: z.enum(['instant', 'smart', 'ludicrous']).default('instant')
-        .describe(mode_desc),
-    view: view.default('summary').describe(view_desc),
-    offset: z.number().int().min(0).max(1000).default(0)
-        .describe('Records to skip, default 0. For the next page, add '
-            +'limit to offset. instant and smart: offset+limit 100 or less. '
-            +'ludicrous: offset 1000 or less.'),
-    limit: z.number().int().min(1).max(10).optional()
-        .describe('Records per call, 1-10. Default 10, or 5 with view full. '
-            +'With view full: 5 or less.'),
-}).strict().superRefine((args, ctx)=>{
+export const clean_domains = list=>[...new Set(list
+    .flatMap(v=>v.split(/[\s,]+/)).filter(Boolean).map(clean_domain)
+    .filter(Boolean))];
+
+// a bare year is the first day of that year, not epoch seconds
+const as_date = v=>/^\d{4}$/.test(String(v)) ? `${v}-01-01` : v;
+
+const date_ms = v=>typeof v=='number' ? v*1000 : Date.parse(v);
+
+const clean_filters = filters=>{
+    const res = {...filters};
+    for (const key of ['domains', 'exclude_domains'])
+    {
+        if (res[key])
+            res[key] = clean_domains(res[key]);
+    }
+    for (const key of ['published_after', 'published_before'])
+    {
+        if (res[key]!==undefined)
+            res[key] = as_date(res[key]);
+    }
+    return res;
+};
+
+const check_business = (args, ctx)=>{
     const limit = args.limit ?? default_limit(args.view);
     const query = as_query(args.query, args.mode);
     const issue = (path, rule)=>ctx.addIssue({code: z.ZodIssueCode.custom,
@@ -176,32 +237,170 @@ export const business_search_schema = z.object({
         issue('offset', ARG_RULES.window);
     if (args.view=='full' && limit>5)
         issue('limit', ARG_RULES.full);
+};
+
+const check_web = (args, ctx)=>{
+    const issue = (path, rule, details)=>ctx.addIssue({
+        code: z.ZodIssueCode.custom, path: [path],
+        message: tool_error(rule, details)});
+    const extra = ['mode', 'view'].filter(k=>args[k]!==undefined);
+    if (extra.length)
+        issue(extra[0], ARG_RULES.web_only, extra.join(', '));
+    if (typeof args.query!='string' || args.query.length>1024)
+        issue('query', ARG_RULES.web_query, typeof args.query=='string'
+            ? `${args.query.length} characters` : 'query is an object');
+    const f = clean_filters(args.filters ?? {});
+    const bad = [...f.domains??[], ...f.exclude_domains??[]]
+        .find(d=>!/^[\w-]+(\.[\w-]+)+$/.test(d));
+    if (bad)
+        issue('filters', ARG_RULES.domain, `"${bad}"`);
+    const both = f.domains?.find(d=>f.exclude_domains?.includes(d));
+    if (both)
+        issue('filters', ARG_RULES.overlap, both);
+    if (date_ms(f.published_after)>=date_ms(f.published_before))
+    {
+        issue('filters', ARG_RULES.dates, `${f.published_after}, `
+            +`${f.published_before}`);
+    }
+};
+
+const view = z.union([z.enum(['summary', 'full']),
+    z.object({fields: z.array(z.string()).min(1)}).strict()]);
+
+const query = z.union([z.string().trim().min(1),
+    z.object({}).catchall(z.unknown())]);
+
+const offset_desc = 'Records to skip, default 0. For the next page, add '
+    +'limit to offset. instant and smart: offset+limit 100 or less. '
+    +'ludicrous: offset 1000 or less.';
+
+export const business_search_schema = z.object({
+    category: z.enum(['company', 'people'])
+        .describe('company or people. Required.'),
+    query: query.describe(query_desc),
+    mode: z.enum(['instant', 'smart', 'ludicrous']).default('instant')
+        .describe(mode_desc),
+    view: view.default('summary').describe(view_desc),
+    offset: z.number().int().min(0).max(1000).default(0)
+        .describe(offset_desc),
+    limit: z.number().int().min(1).max(10).optional()
+        .describe('Records per call, 1-10. Default 10, or 5 with view full. '
+            +'With view full: 5 or less.'),
+}).strict().superRefine(check_business);
+
+const list = desc=>z.array(z.string().trim().min(1)).min(1).optional()
+    .describe(desc);
+
+const date = desc=>z.union([z.string().trim().min(1),
+    z.number().int().min(0)]).optional().describe(desc);
+
+const filters = z.object({
+    domains: list('Only pages from these sites: host names such as '
+        +'bbc.com. A subdomain such as uk.example.com is a separate site.'),
+    exclude_domains: list('No pages from these sites, written as for '
+        +'domains.'),
+    regions: list('Pages captured from these countries: ISO 3166-1 '
+        +'alpha-2 codes such as US, GB.'),
+    doc_languages: list('Pages in these languages: ISO 639-1 codes such as '
+        +'en, de.'),
+    categories: list('Page topics, lowercase keywords such as news, '
+        +'technology. Not the search category.'),
+    published_after: date('Published at or after: ISO 8601 date such as '
+        +'2026-01-01, a year such as 2026, or epoch seconds. Leaves out '
+        +'pages without a published date.'),
+    published_before: date('Published before, written as for '
+        +'published_after.'),
+}).strict();
+
+export const bright_search_schema = z.object({
+    query: query.describe('web: plain text, 1-1024 characters. company and '
+        +'people:\n'+query_desc),
+    category: z.enum(['web', 'company', 'people']).default('web')
+        .describe('What to search. web (default): web pages. company or '
+            +'people: LinkedIn companies or people.'),
+    filters: filters.optional().describe('web only. All filters must match.'),
+    mode: z.enum(['instant', 'smart', 'ludicrous']).optional()
+        .describe('company and people only.\n'+mode_desc),
+    view: view.optional().describe('company and people only.\n'+view_desc),
+    offset: z.number().int().min(0).max(1000).default(0)
+        .describe('Results to skip, default 0. For the next page, add limit '
+            +'to offset. web: offset 1000 or less. company and people: '
+            +offset_desc.slice(offset_desc.indexOf('instant'))),
+    limit: z.number().int().min(1).max(10).optional()
+        .describe('Results per call, 1-10. Default 10, or 5 with view full.'),
+}).strict().superRefine((args, ctx)=>{
+    if (args.category=='web')
+        return check_web(args, ctx);
+    if (args.filters)
+    {
+        ctx.addIssue({code: z.ZodIssueCode.custom, path: ['filters'],
+            message: tool_error(ARG_RULES.filters, args.category)});
+    }
+    check_business({...args, mode: args.mode ?? 'instant',
+        view: args.view ?? 'summary'}, ctx);
 });
 
-export const business_search_tool = ({tool_fn, headers, request})=>({
-    name: 'business_search',
+const search_description = [
+    'Search with Bright Data search. category web (default): web pages '
+        +'from the Bright Data index, ranked by fit to the query. category '
+        +'company or people: LinkedIn companies or people by description or '
+        +'criteria.',
+    'For Google, Bing or Yandex results, use search_engine.',
+    'Up to 10 results per call; each call is billed.',
+    'Result: JSON with meta and documents. Web documents have data (title, '
+        +'url, description, domain, language, category, published_at in '
+        +'epoch seconds) and a snippet. meta.matched is a lower bound, not '
+        +'a total. Empty documents means no match.',
+].join('\n');
+
+const web_body = args=>{
+    const body = {mode: 'ludicrous', query: args.query, view: 'summary',
+        snippet: true, limit: args.limit ?? 10, offset: args.offset};
+    if (args.filters)
+        body.filters = clean_filters(args.filters);
+    return body;
+};
+
+const business_body = args=>{
+    const mode = args.mode ?? 'instant', view = args.view ?? 'summary';
+    return {mode, view, offset: args.offset,
+        limit: args.limit ?? default_limit(view),
+        query: as_query(args.query, mode)};
+};
+
+// One code path for search and the deprecated business_search
+const search_tool = ({name, title, description, parameters, rules,
+    openWorldHint})=>({tool_fn, headers, request})=>({
+    name,
     description,
-    annotations: {
-        title: 'Business Search',
-        readOnlyHint: true,
-        destructiveHint: false,
-        openWorldHint: false,
-        idempotentHint: true,
-    },
-    parameters: business_search_schema,
-    execute: tool_fn('business_search', async({category, ...body}, ctx)=>{
-        body.limit ??= default_limit(body.view);
-        body.query = as_query(body.query, body.mode);
-        const res = await request({
-            url: `https://api.brightdata.com/search/${category}`,
-            method: 'POST',
-            data: body,
-            timeout: BUSINESS_SEARCH_TIMEOUT_MS,
-            headers: {
-                ...headers(ctx, 'business_search'),
-                'Content-Type': 'application/json',
-            },
-        }, ctx);
-        return JSON.stringify(res.data);
-    }, BUSINESS_SEARCH_RULES),
+    annotations: {title, readOnlyHint: true, destructiveHint: false,
+        openWorldHint, idempotentHint: true},
+    parameters,
+    execute: tool_fn(name, async({category = 'web', ...args}, ctx)=>{
+        const web = category=='web';
+        try {
+            const res = await request({
+                url: `https://api.brightdata.com/search/${category}`,
+                method: 'POST',
+                data: web ? web_body(args) : business_body(args),
+                timeout: BUSINESS_SEARCH_TIMEOUT_MS,
+                headers: {
+                    ...headers(ctx, name),
+                    'Content-Type': 'application/json',
+                },
+            }, ctx);
+            return JSON.stringify(res.data);
+        } catch(e){
+            throw Object.assign(e, {step: web ? 'web' : 'business'});
+        }
+    }, rules),
 });
+
+export const business_search_tool = search_tool({name: 'business_search',
+    title: 'Business Search', description,
+    parameters: business_search_schema, rules: BUSINESS_SEARCH_RULES,
+    openWorldHint: false});
+
+export const bright_search_tool = search_tool({name: 'search',
+    title: 'Search', description: search_description,
+    parameters: bright_search_schema, rules: SEARCH_RULES, openWorldHint: true});

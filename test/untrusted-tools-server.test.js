@@ -11,7 +11,7 @@ import {start_stub_server, close_stub_server}
 
 const repo_root = resolve(dirname(url.fileURLToPath(import.meta.url)), '..');
 
-test('business_search and search_dataset output is marked untrusted',
+test('search, business_search and search_dataset output is untrusted',
 async t=>{
     const stub = await start_stub_server();
     t.after(()=>close_stub_server(stub));
@@ -25,6 +25,7 @@ async t=>{
         args: ['--import', './test/helpers/redirect-api.mjs', 'server.js']}));
     for (const [name, args] of [
         ['business_search', {category: 'company', query: 'fintech in Berlin'}],
+        ['search', {query: 'fintech in Berlin'}],
         ['search_dataset', {dataset_id: 'gd_l1vikfnt1wgvvqz95w',
             filter: {name: 'name', value: 'x', operator: '='}}],
     ])

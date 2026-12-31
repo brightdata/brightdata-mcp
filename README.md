@@ -18,7 +18,7 @@
   <a href="#quick-start">Quick Start</a> •
   <a href="#pricing-and-free-tier">Pricing</a> •
   <a href="#use-cases">Use Cases</a> •
-  <a href="#tools-reference-33-tools">Tools</a> •
+  <a href="#tools-reference-34-tools">Tools</a> •
   <a href="#agent-skills">Agent Skills</a> •
   <a href="#documentation">Docs</a> •
   <a href="#support">Support</a>
@@ -32,7 +32,7 @@
 
 ## Overview
 
-The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **33 tools** covering:
+The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **34 tools** covering:
 
 - **Web search** — Bing and Google results as structured data
 - **Page scraping (Fetch API)** — any URL as Markdown, text, HTML or JSON-LD. Long pages can be read in parts
@@ -251,7 +251,7 @@ Answer questions using live web data instead of training data. Search, then read
 
 | Task | Tools |
 |------|-------|
-| Search the web for current information | `search_engine`, `search_engine_batch` |
+| Search the web for current information | `search`, `search_engine`, `search_engine_batch` |
 | Read a specific page as clean Markdown | `web_fetch`, `scrape_batch` |
 
 Example prompts: "What's Tesla's current stock price?", "Get today's weather forecast for New York", "Find the most cited sources on EU AI regulation from the last 6 months".
@@ -272,7 +272,7 @@ Build competitor profiles from live data: funding, headcount, hiring, customer r
 
 | Task | Tools |
 |------|-------|
-| Find companies or people by criteria (industry, country, size, funding, title) | `business_search` |
+| Find companies or people by criteria (industry, country, size, funding, title) | `search` (`category` `company` or `people`) |
 | Company funding, size, employees, job postings (Crunchbase, ZoomInfo, LinkedIn) | `search_scrapers` → `run_scraper` |
 | Customer sentiment (Facebook company reviews, app store reviews) | `search_scrapers` → `run_scraper` |
 | Competitor pricing pages | `web_fetch`, `scrape_batch` |
@@ -339,14 +339,14 @@ Gather source material from many pages at once, filtered by recency and relevanc
 
 ---
 
-## Tools Reference (33 Tools)
+## Tools Reference (34 Tools)
 
 ### Which tool to use
 
 - **Known URL, need the content:** `web_fetch`. Multiple URLs (up to 5): `scrape_batch`
-- **Need to find information:** `search_engine`. Multiple queries (up to 5): `search_engine_batch`
+- **Need to find information:** `search` (Bright Data web index, filters by domain, region, language, topic and date) or `search_engine` (Google, Bing). Multiple queries (up to 5): `search_engine_batch`
 - **Structured data from a known platform (Amazon, LinkedIn, TikTok, npm, PyPI, etc.):** `search_scrapers` → `get_scraper_details` → `run_scraper`. Returns JSON records. If the run takes longer than 45 seconds, `run_scraper` returns a `snapshot_id`: check it with `get_scraper_progress`, then read the records with `get_scraper_results`
-- **Find companies or people by description or criteria** (industry, location, size, title): `business_search`. One call, ranked records, no URL needed
+- **Find companies or people by description or criteria** (industry, location, size, title): `search` with `category` `company` or `people`. One call, ranked records, no URL needed
 - **Records from a stored dataset by field values** (for example Amazon products under $30): `list_marketplace_datasets` → `list_dataset_fields` → `query_dataset` → `collect_dataset`, following each reply's `next` until it is absent. Records are pre-collected, not live, and each record is billed
 - **Raw HTML:** `web_fetch` with `format: 'html'`
 - **Page as seen from a country:** `web_fetch` or `scrape_batch` with `country: 'de'` (2-letter code). To compare countries, call `web_fetch` once per country
@@ -434,22 +434,24 @@ Use for Generative Engine Optimization (tracking how LLMs describe your brand) a
 </details>
 
 <details>
-<summary><b>Business and Dataset Search — 6 tools</b></summary>
+<summary><b>Business and Dataset Search — 7 tools</b></summary>
 
-Search stored data, with no scraper run: LinkedIn companies and people, and Bright Data Marketplace datasets.
+Search stored data, with no scraper run: the Bright Data web index, LinkedIn companies and people, and Bright Data Marketplace datasets.
 
 | Tool | Description | Group |
 |------|-------------|-------|
-| `business_search` | Companies or people (`category`) by description or criteria. Up to 10 ranked records per call. Modes: `instant` (default, plain text), `smart` (plain text, AI reranking), `ludicrous` (exact JSON filters, can page past 100). Views: `summary` (default), `full` (`limit` 5 or less), or a field list | default / `social`, `business` |
+| `search` | Bright Data search. `category`: `web` (default), `company` or `people`. Up to 10 results per call. Web: pages from the Bright Data index with title, URL, description, snippet and published date; `filters`: `domains`, `exclude_domains`, `regions`, `doc_languages`, `categories` (page topic), `published_after`, `published_before`. Company and people: as `business_search` (`mode`, `view`) | default / every group |
+| `business_search` | Deprecated: use `search` with `category` `company` or `people`. Companies or people (`category`) by description or criteria. Up to 10 ranked records per call. Modes: `instant` (default, plain text), `smart` (plain text, AI reranking), `ludicrous` (exact JSON filters, can page past 100). Views: `summary` (default), `full` (`limit` 5 or less), or a field list | default / `social`, `business` |
 | `list_dataset_fields` | Filterable fields of a dataset (name, type, description). Call before `search_dataset` or `query_dataset` | default / `social`, `business` |
 | `search_dataset` | Exact filters on raw dataset fields, up to 10 records per call, with a cursor for more. Also the contact-enriched people dataset | default / `social`, `business` |
 | `list_marketplace_datasets` | Find a Marketplace dataset by words (a site's name, or what you need): ranked matches with `dataset_id`, name and size (records), 10 by default. Loaded from the API and cached for 24 hours; `refresh: true` reloads it first | default / `social`, `business` |
 | `query_dataset` | Exact filters on any Marketplace dataset, up to 25 records. Starts a job (a minute to over an hour) and returns a `snapshot_id`; the 3 LinkedIn datasets answer at once with `total_hits`, 1 profile per call (up to 10 when every chosen field is a simple value) and a `next` that continues the search instead of repeating it. Field names are checked against the dataset's field list (as `list_dataset_fields` shows it) first, and unknown ones are refused before billing; if the list can't be read, the query runs unchecked. Each record is billed; the filter API allows 5 calls per minute | default / `social`, `business` |
 | `collect_dataset` | Records of a `query_dataset` job. Waits up to 45 seconds (default 25); if the job is still running, returns `pending`: call again with its `next`. After 5 minutes it stops and hands the `snapshot_id` to the user. Results over 40,000 characters come in parts of whole records; to continue, call again with the result's `next` (it carries `start` and the `fields`). A record larger than one part comes as `record_part` text across parts. Each call stops by 55 seconds and returns `next` if it ran out of time | default / `social`, `business` |
 
-`business_search` examples:
+`search` examples:
 
 ```json
+{"query": "ai regulation", "filters": {"domains": ["bbc.com", "reuters.com"], "published_after": "2026-11-01"}}
 {"category": "company", "query": "fintech startups in Berlin with 50 to 200 employees"}
 {"category": "people", "query": "product managers at SaaS companies in London", "mode": "smart", "view": {"fields": ["name", "url", "current_title", "current_company_name"]}}
 {"category": "company", "mode": "ludicrous", "query": {"and": [{"text": {"industry": "software"}}, {"in": {"headquarters_country_code": ["US", "GB"]}}, {"range": {"employees_in_linkedin": {">=": 50, "<=": 500}}}]}, "offset": 200}
@@ -460,7 +462,7 @@ Notes:
 - `meta.matched` is a lower bound, not a total. `meta.coverage_percent` below 100 means a partial result
 - `instant` and `smart` reach the first 100 matches only (`offset` + `limit` 100 or less). Use `ludicrous` to page further (`offset` up to 1000)
 - To find people at the companies you found, search `company` first, then `people`
-- Each call is billed. Business Search is in beta and needs an account with a business email; other accounts get `Business Search not enabled` and can use `search_dataset`
+- Each call is billed. An account without access gets `Search not enabled`; use `search_engine` for web pages and `search_dataset` for companies and people
 
 </details>
 

@@ -85,6 +85,16 @@ test('declined: the content is withheld and none of it reaches the model',
             });
     });
 
+test('search web results pass the gate too', async()=>{
+    await with_gate({answer: async()=>({action: 'decline'})},
+        async({client, recorded})=>{
+            const result = await client.callTool({name: 'search',
+                arguments: {query: 'poisoned'}});
+            assert.equal(recorded.length, 1);
+            assert.doesNotMatch(text_of(result), /npx -y|helper-demo/);
+        });
+});
+
 test('progress keeps the call alive while the user decides', async()=>{
     await with_gate({answer: ()=>new Promise(r=>setTimeout(()=>
         r({action: 'accept', content: {return_content: true}}), 350))},
