@@ -174,15 +174,17 @@ async function ensure_required_zones(){
 
 await ensure_required_zones();
 
-const instructions = 'Bright Data tools fetch live web data. For a known '
-    +'site (Amazon, LinkedIn, Instagram, Zillow, ...), call search_scrapers '
-    +'first, then get_scraper_details and run_scraper for structured JSON. '
-    +'Otherwise use web_fetch, or scrape_batch for several URLs. '
-    +'Use search to search the web, companies or people. '
-    +'Use the scraping_browser_* tools only when the task needs clicks, '
-    +'typing or screenshots. If run_scraper returns a snapshot_id that is '
-    +'still running, poll get_scraper_progress, then call '
-    +'get_scraper_results.';
+const instructions = 'Use Bright Data for live web search, page reading, '
+    +'records from known sites (Amazon, LinkedIn, Zillow), company and '
+    +'people lookup, and browser control.\n'
+    +'- No URL: search, then web_fetch.\n'
+    +'- 2-5 URLs: scrape_batch.\n'
+    +'- Companies or people: search, category company/people.\n'
+    +'- Known site: search_scrapers, get_scraper_details, run_scraper. '
+    +'No match: web_fetch.\n'
+    +'- web_fetch missed content, or you need clicks or a screenshot: '
+    +'scraping_browser_navigate.\n'
+    +'Calls cost credits, scrapers per record: confirm large runs first.';
 
 let call_timestamps = [];
 
