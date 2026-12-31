@@ -304,7 +304,9 @@ const filters = z.object({
     doc_languages: list('Pages in these languages: ISO 639-1 codes such as '
         +'en, de.'),
     categories: list('Page topics, lowercase keywords such as news, '
-        +'technology. Not the search category.'),
+        +'technology. Not the search category. Some results carry labels '
+        +'with capitals or spaces, such as "Computer and Internet Info": '
+        +'those labels match nothing as a filter, in any spelling.'),
     published_after: date('Published at or after: ISO 8601 date such as '
         +'2026-01-01, a year such as 2026, or epoch seconds. Leaves out '
         +'pages without a published date.'),

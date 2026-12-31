@@ -1152,7 +1152,7 @@
                             }
                         },
                         "categories": {
-                            "description": "Page topics, lowercase keywords such as news, technology. Not the search category.",
+                            "description": "Page topics, lowercase keywords such as news, technology. Not the search category. Some results carry labels with capitals or spaces, such as \"Computer and Internet Info\": those labels match nothing as a filter, in any spelling.",
                             "minItems": 1,
                             "type": "array",
                             "items": {
