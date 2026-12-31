@@ -30,7 +30,7 @@ export const BUSINESS_SEARCH_RULES = [
 ];
 
 // Web errors are tagged step web, company and people errors step business
-// (see run_search), so each category gets its own advice.
+// (see search_tool), so each category gets its own advice.
 const WEB_RULES = [
     {kind: 'timeout', step: 'web', title: 'Search timed out',
         what: 'Search didn\'t answer within 50 s',
@@ -115,15 +115,11 @@ const query_desc = [
     'Example: {"and": [{"text": {"industry": "software"}}, '
         +'{"in": {"headquarters_country_code": ["US", "GB"]}}]}',
     'Company fields. text: name industry about slogan specialties '
-        +'headquarters_location. equals/in: headquarters_country_code '
-        +'funding_stage. equals: headquarters_city organization_type. in: '
+        +'headquarters_location. equals/in: headquarters_country_code. '
+        +'equals: headquarters_city organization_type. in: '
         +'offices_country_codes offices_cities. range: employees_in_linkedin '
-        +'company_size_from company_size_to funding_raised '
-        +'linkedin_followers. range/equals: founded_year.',
-    'funding_stage values: pre-seed seed angel series-a series-b series-c '
-        +'series-d series-e series-unknown grant debt convertible-note '
-        +'crowdfunding non-equity-assistance corporate-round private-equity '
-        +'undisclosed.',
+        +'company_size_from company_size_to linkedin_followers. '
+        +'range/equals: founded_year. No funding or investor fields.',
     'People fields. text: name current_title about location '
         +'current_company_name current_company_industry past_job_titles '
         +'past_company_names certification_names education_schools '
@@ -151,8 +147,8 @@ const view_desc = [
     '  company: company_id url name slogan about industry specialties '
         +'organization_type company_size_from company_size_to founded_year '
         +'headquarters_location headquarters_country_code offices_cities '
-        +'linkedin_followers employees_in_linkedin funding_stage '
-        +'funding_raised domain website logo scraped_at.',
+        +'linkedin_followers employees_in_linkedin domain website logo '
+        +'scraped_at.',
     '  people: name url current_title current_company_name '
         +'current_tenure_months about past_job_titles location city '
         +'country_code experience_years followers connections.',
@@ -160,8 +156,7 @@ const view_desc = [
         +'fields below. Records are large: use limit 5 or less.',
     '  company: headquarters_city offices_country_codes offices_addresses '
         +'directions_urls alumni_count alumni_information '
-        +'linkedin_follower_to_employee_ratio investor_names crunchbase_id '
-        +'image linkedin_id.',
+        +'linkedin_follower_to_employee_ratio image linkedin_id.',
     '  people: first_name recommendations_count recommendations influencer '
         +'patent_count past_company_names education_schools '
         +'education_details certification_names languages '
@@ -169,7 +164,6 @@ const view_desc = [
         +'current_company_description current_company_slogan '
         +'current_company_headquarters current_company_country_code '
         +'current_company_size_from current_company_size_to '
-        +'current_company_funding_stage current_company_funding_raised '
         +'avatar linkedin_num_id linkedin_person_id.',
     '{"fields": [..]}: only the named fields, any of the summary or full '
         +'fields of the category. The smallest result. Example for people: '

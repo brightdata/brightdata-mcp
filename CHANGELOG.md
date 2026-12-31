@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
 - `business_search`: use `search` with `category` `company` or `people`.
   It will be removed in the next release.
 
+### Fixed
+- `business_search` no longer lists `funding_stage` and other funding
+  fields. The index has none, and a query on them was rejected.
+
 ## [5.3.0] - 2026-12-27
 
 ### Changed

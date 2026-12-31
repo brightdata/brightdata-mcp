@@ -272,7 +272,7 @@ Build competitor profiles from live data: funding, headcount, hiring, customer r
 
 | Task | Tools |
 |------|-------|
-| Find companies or people by criteria (industry, country, size, funding, title) | `search` (`category` `company` or `people`) |
+| Find companies or people by criteria (industry, country, size, title) | `search` (`category` `company` or `people`) |
 | Company funding, size, employees, job postings (Crunchbase, ZoomInfo, LinkedIn) | `search_scrapers` → `run_scraper` |
 | Customer sentiment (Facebook company reviews, app store reviews) | `search_scrapers` → `run_scraper` |
 | Competitor pricing pages | `web_fetch`, `scrape_batch` |
