@@ -34,10 +34,13 @@
 
 The Bright Data MCP server gives AI agents real-time access to public web data. It exposes **33 tools** covering:
 
-- **Web search** — Bing and Google results as structured data
+- **Bright Data search** — one tool, 3 categories:
+  - `web`: web pages from the Bright Data index
+  - `company`: companies by description or criteria
+  - `people`: people by description or criteria
+- **Search engines** — Bing and Google results as structured data
 - **Page scraping (Fetch API)** — any URL as Markdown, text, HTML or JSON-LD. Long pages can be read in parts
 - **Structured data (Web Scraper API)** — clean JSON from thousands of pre-built scrapers: Amazon, LinkedIn, Instagram, TikTok, YouTube, X, Reddit, Facebook, Crunchbase, Zillow, npm, PyPI and more, without parsing HTML. Six tools find and run any of them
-- **Business Search** — find companies or people (LinkedIn data) by description or criteria, ranked, in one call
 - **Dataset Marketplace** — exact filters on Bright Data's pre-collected datasets (Amazon, Airbnb, Zillow and more), billed per record
 - **Browser automation** — navigate, click, type, screenshot, and read pages in a remote browser session
 - **LLM response collection** — send a prompt to ChatGPT and get the answer text back as Markdown
